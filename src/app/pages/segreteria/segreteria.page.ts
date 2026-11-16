@@ -35,6 +35,7 @@ import {
 import { VersionService } from 'src/app/services/version.service';
 import { WhatsappService } from 'src/app/services/whatsapp.service';
 import * as XLSX from 'xlsx';
+import DOMPurify from 'dompurify';
 import { DateFilterModalComponent } from 'src/app/date-filter-modal/date-filter-modal.component';
 
 interface PatientGroup {
@@ -816,18 +817,24 @@ export class SegreteriaPage implements OnInit {
     this.menuCtrl.open('segreteria-menu');
   }
 
-  // Print del ticket
+  // Print del ticket: nessun document.write e nessun HTML interpolato.
   async printTicket(patient: Patient) {
-    //if (!this.lastCreatedPatient) return;
     if (!this.ticketTpl) return;
 
-    // 1) Leggo template
     const tpl = this.ticketTpl;
-    //const num = this.lastCreatedPatient.assigned_number;
     const num = patient.assigned_number;
 
-    // Recupera lo studio dal medico assegnato
-    let studio: number | string = patient.assigned_study || 'N/A'; // fallback
+    // Apro subito la finestra (mantiene il gesto utente e non viene bloccata).
+    const popup = window.open('', '_blank', 'width=400,height=600');
+    if (!popup) {
+      await this.presentToast(
+        'Abilita i popup per stampare il ticket',
+        'danger',
+      );
+      return;
+    }
+
+    let studio: number | string = patient.assigned_study || 'N/A';
     if (patient.assigned_doctor_id) {
       const doctors = await firstValueFrom(this.doctorService.doctors$);
       const doctor = doctors.find((d) => d.id === patient.assigned_doctor_id);
@@ -836,100 +843,133 @@ export class SegreteriaPage implements OnInit {
       }
     }
 
-    // Definisco stili CSS
-    const styles = `
-  <style>
-    @page {
-      size: auto;
-      margin: 0;
-    }
-    body {
-      margin: 0;
-      padding: 0;
-    }
-    .ticket {
-      padding: 1rem;
-      box-sizing: border-box;
-      text-align: center;
-      font-family: Poppins, sans-serif
-    }
-    .header-image {
-      max-width: 100%;
-      max-height: 150px;        /* altezza massima header */
-      object-fit: contain;
-      display: block;
-      margin: 0 auto .5rem;
-    }
-    .queue {
-      font-size: 1.8rem;
-      margin:1rem 0;
-      color: #1f2b54;
-    }
-    .promo {
-      display: flex;                   /* usa flex */
-      justify-content: center;         /* centra orizzontalmente */
-      align-items: center; 
-      width: 100%;
-      height: 300px;            /* altezza massima promo */
-      overflow: hidden;
-    }
-    .promo-content {
-      transform-origin: center center;
-    }
-  </style>`;
+    const doc = popup.document;
+    doc.title = 'Ticket AllMed';
 
-    // 2) Costruisco HTML
-    const html = `
-  <div class="ticket">
-    <img src="${tpl.headerImageUrl}" class="header-image" />
-    <h2 style="color:${tpl.styleJson.primaryColor}; margin:.5rem 0;">
-      ${tpl.headerText}
-    </h2>
-    <p class="queue">Numero di coda</p>
-      <div class="queue">${num}</div>
-      <p class="queue">Studio assegnato</p>
-      <div class="queue">${studio}</div>
-    <div class="promo">
-      <div class="promo-content">
-        ${tpl.promoHtml}
-      </div>
-    </div>
-    <footer style="margin-top:1rem; font-size:1rem;">
-      ${tpl.footerText}
-    </footer>
-  </div>`;
+    const style = doc.createElement('style');
+    style.textContent = `
+      @page { size: auto; margin: 0; }
+      body { margin: 0; padding: 0; }
+      .ticket { padding: 1rem; box-sizing: border-box; text-align: center; font-family: Poppins, sans-serif; }
+      .header-image { max-width: 100%; max-height: 150px; object-fit: contain; display: block; margin: 0 auto .5rem; }
+      .queue { font-size: 1.8rem; margin: 1rem 0; color: #1f2b54; }
+      .promo { display: flex; justify-content: center; align-items: center; width: 100%; height: 300px; overflow: hidden; }
+      .promo-content { transform-origin: center center; }
+    `;
+    doc.head.appendChild(style);
 
-    // Script per ridimensionamento automatico
-    const script = `
-  <script>
-    window.addEventListener('load', () => {
-      const promo = document.querySelector('.promo');
-      const content = document.querySelector('.promo-content');
-      if (promo && content) {
-        const scaleX = promo.clientWidth  / content.scrollWidth;
-        const scaleY = promo.clientHeight / content.scrollHeight;
-        const scale  = Math.min(scaleX, scaleY, 1);
-        content.style.transform = 'scale(' + scale + ')';
+    const root = doc.createElement('div');
+    root.className = 'ticket';
+
+    const images: HTMLImageElement[] = [];
+    const headerImageUrl = (tpl.headerImageUrl || '').trim();
+    if (/^https:\/\//i.test(headerImageUrl)) {
+      const img = doc.createElement('img');
+      img.className = 'header-image';
+      img.alt = '';
+      img.referrerPolicy = 'no-referrer';
+      img.src = headerImageUrl;
+      images.push(img);
+      root.appendChild(img);
+    }
+
+    const title = doc.createElement('h2');
+    title.style.margin = '.5rem 0';
+    const primaryColor = tpl.styleJson?.primaryColor || '';
+    title.style.color = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(primaryColor)
+      ? primaryColor
+      : '#0a3d66';
+    title.textContent = tpl.headerText || '';
+    root.appendChild(title);
+
+    const appendQueueLine = (label: string, value: string | number) => {
+      const labelEl = doc.createElement('p');
+      labelEl.className = 'queue';
+      labelEl.textContent = label;
+      const valueEl = doc.createElement('div');
+      valueEl.className = 'queue';
+      valueEl.textContent = String(value);
+      root.appendChild(labelEl);
+      root.appendChild(valueEl);
+    };
+    appendQueueLine('Numero di coda', num ?? '');
+    appendQueueLine('Studio assegnato', studio);
+
+    const promoWrap = doc.createElement('div');
+    promoWrap.className = 'promo';
+    const promoContent = doc.createElement('div');
+    promoContent.className = 'promo-content';
+    promoContent.innerHTML = this.sanitizePromoHtml(tpl.promoHtml);
+    promoWrap.appendChild(promoContent);
+    root.appendChild(promoWrap);
+
+    const footer = doc.createElement('footer');
+    footer.style.marginTop = '1rem';
+    footer.style.fontSize = '1rem';
+    footer.style.whiteSpace = 'pre-line';
+    footer.textContent = tpl.footerText || '';
+    root.appendChild(footer);
+
+    doc.body.appendChild(root);
+
+    // Attende il caricamento delle immagini prima di stampare.
+    await Promise.all(
+      images.map(
+        (img) =>
+          new Promise<void>((resolve) => {
+            if (img.complete) {
+              resolve();
+              return;
+            }
+            img.addEventListener('load', () => resolve(), { once: true });
+            img.addEventListener('error', () => resolve(), { once: true });
+          }),
+      ),
+    );
+
+    const scaleX =
+      promoWrap.clientWidth / Math.max(promoContent.scrollWidth, 1);
+    const scaleY =
+      promoWrap.clientHeight / Math.max(promoContent.scrollHeight, 1);
+    const scale = Math.min(scaleX, scaleY, 1);
+    if (Number.isFinite(scale) && scale > 0) {
+      promoContent.style.transform = `scale(${scale})`;
+    }
+
+    popup.focus();
+    const closePopup = () => {
+      try {
+        popup.close();
+      } catch {
+        /* finestra già chiusa */
       }
-      window.print();
-      window.close();
-    });
-  </script>`;
+    };
+    popup.addEventListener('afterprint', closePopup, { once: true });
+    popup.print();
+    setTimeout(closePopup, 60_000);
+  }
 
-    // 3) Apro popup e stampo
-    const popup = window.open('', '_blank', 'width=400,height=600');
-    popup!.document.write(`
-    <html>
-      <head>
-        <title>Ticket AllMed</title>
-          ${styles}
-      </head>
-      <body>
-        ${html}
-        ${script}
-      </body>
-    </html>`);
-    popup!.document.close();
+  /** Seconda barriera XSS: il backend sanifica, il frontend risanifica. */
+  private sanitizePromoHtml(html?: string): string {
+    if (!html) return '';
+    return DOMPurify.sanitize(html, {
+      USE_PROFILES: { html: true },
+      FORBID_TAGS: [
+        'style',
+        'script',
+        'iframe',
+        'object',
+        'embed',
+        'form',
+        'input',
+        'button',
+        'link',
+        'meta',
+        'base',
+      ],
+      FORBID_ATTR: ['srcdoc'],
+      ALLOWED_URI_REGEXP: /^(?:(?:https|mailto|tel):|data:image\/)/i,
+    });
   }
 
   // Toast

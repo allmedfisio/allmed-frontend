@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { AlertController } from '@ionic/angular';
-import { Patient, PatientService } from '../../services/patient.service';
+import { StudioPatient, PatientService } from '../../services/patient.service';
 import { firstValueFrom, Subscription, Observable, combineLatest } from 'rxjs';
 import { DoctorService } from 'src/app/services/doctor.service';
 import { AuthService, UserProfile } from 'src/app/services/auth.service';
@@ -14,9 +14,9 @@ import { AuthService, UserProfile } from 'src/app/services/auth.service';
 })
 export class MedicoPage implements OnInit, OnDestroy {
   /** Paziente attualmente in visita */
-  currentPatient: Patient | null = null;
+  currentPatient: StudioPatient | null = null;
   /** Prossimo paziente in attesa */
-  nextPatient: Patient | null = null;
+  nextPatient: StudioPatient | null = null;
   myStudyId!: number;
   private sub?: Subscription;
   userProfile$!: Observable<UserProfile | null>;
@@ -52,13 +52,12 @@ export class MedicoPage implements OnInit, OnDestroy {
   private initForStudy(study: number) {
     this.myStudyId = study;
 
-    // Join alla stanza corretta
-    this.patientService.socket.emit('joinStudio', String(this.myStudyId));
+    // Join alla stanza corretta (autenticata)
+    this.patientService.joinStudio(this.myStudyId);
 
-    // Sottoscrizione per filtrare current/next per i medici di questo studio
-    // Combiniamo pazienti e medici per filtrare per assigned_doctor
+    // Il backend invia solo i pazienti attivi dello studio richiesto.
     this.sub = combineLatest([
-      this.patientService.patients$,
+      this.patientService.studioPatients$,
       this.doctorService.doctors$,
     ]).subscribe(([patients, doctors]) => {
       // Trova tutti i medici di questo studio
@@ -75,7 +74,9 @@ export class MedicoPage implements OnInit, OnDestroy {
       const waiting = studyList
         .filter((p) => p.status === 'in_attesa')
         .sort((a, b) =>
-          (a.appointment_time ?? '').localeCompare(b.appointment_time ?? ''),
+          (a.appointment_time ?? '').localeCompare(
+            b.appointment_time ?? '',
+          ),
         );
       this.nextPatient = waiting.length ? waiting[0] : null;
     });

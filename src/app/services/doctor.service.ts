@@ -1,9 +1,10 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable } from 'rxjs';
-import { io, Socket } from 'socket.io-client';
+import { Socket } from 'socket.io-client';
 import { tap } from 'rxjs/operators';
 import { environment } from 'src/environments/environment';
+import { RealtimeService } from './realtime.service';
 
 export interface Doctor {
   id: string;
@@ -18,22 +19,18 @@ export class DoctorService {
   public doctors$ = this._doctors$.asObservable();
   private socket: Socket;
 
-  constructor(private http: HttpClient) {
-    /* 1️⃣ Connessione WebSocket ---------------------------------------- */
-    this.socket = io(environment.apiUrl, { transports: ['websocket'] });
+  constructor(
+    private http: HttpClient,
+    private realtime: RealtimeService,
+  ) {
+    this.socket = this.realtime.connection;
 
-    /* 2️⃣ (facoltativo) entri nella stanza "segreteria" come fa PatientService */
-    this.socket.on('connect', () => {
-      this.socket.emit('joinSegreteria');
+    // Il backend invia la lista a ogni connessione autenticata e a ogni
+    // modifica: niente più join alla stanza segreteria da parte di tutti.
+    this.socket.on('doctorsSnapshot', (list: Doctor[]) => {
+      this._doctors$.next(Array.isArray(list) ? list : []);
     });
 
-    /* 3️⃣ Ogni push dal backend → ricarichi la lista medici */
-    this.socket.on('doctorsUpdated', () => {
-      console.log('DoctorService ▶︎ doctorsUpdated');
-      this.loadDoctors();
-    });
-
-    /* 4️⃣ prima fetch iniziale */
     this.loadDoctors();
   }
 
@@ -41,9 +38,9 @@ export class DoctorService {
   private loadDoctors(): void {
     this.http
       .get<Doctor[]>(`${environment.apiUrl}/doctors/active-doctors`)
-      .subscribe((list) => {
-        console.log('DoctorService.loadDoctors() → ', list);
-        this._doctors$.next(list);
+      .subscribe({
+        next: (list) => this._doctors$.next(list),
+        error: () => console.error('DoctorService ▶︎ caricamento medici fallito'),
       });
   }
 

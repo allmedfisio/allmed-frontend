@@ -29,7 +29,7 @@ export class SalaAttesaPage implements OnInit, OnDestroy {
   unlocked = false;
   rows$ = combineLatest([
     this.doctorService.doctors$,
-    this.patientService.patients$,
+    this.patientService.salaPatients$,
   ]).pipe(
     map(([doctors, patients]) =>
       doctors
@@ -66,7 +66,9 @@ export class SalaAttesaPage implements OnInit, OnDestroy {
             )
             // ordino per appointment_time
             .sort((a, b) =>
-              a.appointment_time.localeCompare(b.appointment_time),
+              (a.appointment_time ?? '').localeCompare(
+                b.appointment_time ?? '',
+              ),
             );
 
           const next = waiting[0]; // primo in coda o undefined
@@ -95,13 +97,16 @@ export class SalaAttesaPage implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit() {
+    // La sala riceve solo numeri e stato: nessun dato anagrafico.
+    this.patientService.joinSala();
+
     // Preload: avvia il caricamento del file audio
     this.notifyAudio.load();
 
     // ogni volta che cambia lo snapshot dei pazienti...
     this.sub.add(
       combineLatest([
-        this.patientService.patients$,
+        this.patientService.salaPatients$,
         this.doctorService.doctors$,
       ])
         .pipe(

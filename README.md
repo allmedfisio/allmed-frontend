@@ -19,10 +19,11 @@ Parla con il backend tramite REST e Socket.IO.
 5. [Come è fatta l'applicazione](#come-è-fatta-lapplicazione)
 6. [Build](#build)
 7. [Deploy](#deploy)
-8. [Service worker e cache](#service-worker-e-cache)
-9. [Diagnostica](#diagnostica)
-10. [Note e limiti noti](#note-e-limiti-noti)
-11. [Struttura del repository](#struttura-del-repository)
+8. [Sicurezza](#sicurezza)
+9. [Service worker e cache](#service-worker-e-cache)
+10. [Diagnostica](#diagnostica)
+11. [Note e limiti noti](#note-e-limiti-noti)
+12. [Struttura del repository](#struttura-del-repository)
 
 ## Stack
 
@@ -84,7 +85,7 @@ un backend diverso basta modificare il file dell'ambiente e ricompilare.
 | `/segreteria` | Accettazione: pazienti, chiamate, arrivi, archivio | `admin`, `segreteria` |
 | `/medico` | Postazione medico: paziente in visita e prossimo | `admin`, `segreteria`, `medico` |
 | `/sala-attesa` | Schermo per la sala d'attesa | `admin`, `segreteria`, `sala-attesa` |
-| `/ticket-config` | Template del ticket e immagine promozionale | **nessun guard** (le API richiedono comunque il token) |
+| `/ticket-config` | Template del ticket e immagine promozionale | `admin`, `segreteria` |
 | `/follow-up` | Pazienti archiviati | `admin`, `segreteria` |
 | `/calcolo-compensi` | Calcolatore compensi (solo calcolo locale) | `admin`, `segreteria` |
 | `/analisi-marketing` | Statistiche messaggi WhatsApp | `admin` |
@@ -97,7 +98,8 @@ Cosa fa ciascuna:
   arrivo, chiamata, archiviazione, import massivo da Excel.
 - **Medico** — mostra il paziente attualmente in visita e il prossimo in attesa del medico
   selezionato; la chiamata aggiorna lo stato per tutti i client collegati.
-- **Sala d'attesa** — schermo pensato per un monitor: numeri e nomi dei pazienti in attesa.
+- **Sala d'attesa** — schermo pensato per un monitor: numero, medico e stato dei pazienti
+  in attesa. Il backend non invia nomi né altri dati anagrafici a questa pagina.
 - **Ticket config** — modifica il template del ticket stampato (`ticketTemplates/default`) e
   carica l'immagine promozionale su Firebase Storage.
 - **Follow-up** — pazienti con stato `in_archivio`, con possibilità di eliminarli.
@@ -120,15 +122,22 @@ AppModule
   (`token`, `role`). Il ruolo è letto dal payload del JWT, non da una chiamata.
   `AuthGuardService` controlla `route.data.roles`; se il ruolo non è ammesso torna al login.
 - **Scadenza**: il token dura 12 ore e non viene rinnovato automaticamente. Alla scadenza le
-  API rispondono `403` e serve rifare l'accesso.
-- **Realtime**: `patient.service.ts` e `doctor.service.ts` aprono una connessione Socket.IO
-  verso `environment.apiUrl` con `transports: ['websocket']`, entrano nella stanza adatta
-  (`joinSegreteria`, `joinSala`, `joinStudio`) e aggiornano gli elenchi sugli eventi
-  `patientsSnapshot`, `patientChanged`, `patientRemoved`, `doctorsUpdated`.
+  API rispondono `401` e l'interceptor cancella la sessione, chiude il socket e riporta al
+  login con `?expired=1`.
+- **Realtime**: `RealtimeService` è l'unico punto che crea la connessione Socket.IO verso
+  `environment.apiUrl`, con `transports: ['websocket']` e il JWT nell'handshake. Dopo il
+  `connect`, `patient.service.ts` e `doctor.service.ts` emettono il join della stanza adatta
+  al ruolo (`joinSegreteria`, `joinSala`, `joinStudio <id>`) e aggiornano gli elenchi sugli
+  eventi `patientsSnapshot`, `patientChanged`, `patientRemoved`, `salaSnapshot`,
+  `studioSnapshot`, `doctorsSnapshot`.
+- **Payload per ruolo**: la segreteria riceve l'elenco pazienti completo; la sala d'attesa
+  solo numero, medico, stato e orario (nessun dato anagrafico); lo studio solo i pazienti
+  attivi dei propri medici. Anche `doctorsSnapshot` è per ruolo: `last_patient` arriva solo
+  ad admin e segreteria.
 - **Stato**: gli elenchi vivono nei servizi come `BehaviorSubject`/`Observable`; le pagine si
   sottoscrivono. Non c'è uno store globale (niente NgRx).
-- **Servizi**: `auth`, `auth-guard`, `token.interceptor`, `patient`, `doctor`, `template`,
-  `whatsapp`, `marketing-analytics`, `version`.
+- **Servizi**: `auth`, `auth-guard`, `token.interceptor`, `realtime`, `patient`, `doctor`,
+  `template`, `whatsapp`, `marketing-analytics`, `version`.
 
 ## Build
 
@@ -178,6 +187,52 @@ deve essere verde (circa 2 minuti). Poi apri il sito in **finestra anonima** e v
 **Rollback**: `git revert <commit>` e push (il deploy riparte da solo). In alternativa, da
 GitHub → *Actions* → run precedente → *Re-run all jobs*: ricostruisce e ripubblica quel commit.
 
+## Sicurezza
+
+**Header dell'hosting**
+
+`firebase.json` applica gli header di sicurezza a tutte le risposte:
+
+| Header | Valore |
+|---|---|
+| `Content-Security-Policy` | `default-src 'self'`, `script-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, `connect-src` limitato al backend (HTTPS/WSS) e a `localhost:5000` per lo sviluppo |
+| `X-Content-Type-Options` | `nosniff` |
+| `X-Frame-Options` | `DENY` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Permissions-Policy` | camera, microfono, geolocalizzazione, pagamento e USB disattivati |
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` |
+
+La CSP non ammette `unsafe-eval`; `style-src` include `'unsafe-inline'` perché Ionic e Quill
+iniettano stili a runtime. Per poter usare `script-src 'self'` senza eccezioni, `angular.json`
+imposta `optimization.styles.inlineCritical: false`: Angular non inserisce più uno script
+inline nel `index.html` e restano solo `<script src>` esterni.
+
+> Se un domani si aggiunge un servizio esterno (font, analytics, CDN), va aggiunto a mano
+> nella direttiva giusta della CSP, altrimenti il browser lo blocca.
+
+**Ticket e XSS**
+
+Il template del ticket contiene HTML libero (`promoHtml`). È sanitizzato due volte:
+
+- lato backend con `sanitize-html` e una whitelist di tag/attributi;
+- lato frontend con **DOMPurify** prima della stampa.
+
+La stampa non usa più `document.write`: apre subito la finestra, costruisce il DOM con
+`textContent` per i testi e attende il caricamento delle immagini prima di stampare. In questo
+modo un errore di sanitizzazione non può eseguire script nel contesto dell'app.
+
+**Rotte protette**
+
+Tutte le pagine del gestionale usano `AuthGuardService` con i ruoli ammessi, inclusa
+`/ticket-config` (solo `admin` e `segreteria`). Il guard è una comodità di navigazione: la
+verifica che conta resta quella del backend su ogni chiamata e sul join Socket.IO.
+
+**Sessione**
+
+Il JWT è in `localStorage` e dura 12 ore. Un `401` cancella token e ruolo, chiude il socket e
+riporta al login; alla scadenza del token anche il backend chiude il socket. Non esiste
+refresh token: per invalidare tutte le sessioni si cambia `JWT_SECRET_KEY` sul backend.
+
 ## Service worker e cache
 
 L'app è una PWA: il service worker tiene in cache HTML, JS e CSS (`ngsw-config.json`, gruppo
@@ -198,23 +253,30 @@ vecchia".
 
 | Sintomo | Causa probabile | Rimedio |
 |---|---|---|
-| "Nessun utente" al login con credenziali giuste | Utente assente in `admins` sul backend, o backend puntato al progetto Firebase sbagliato | Verifica la collezione `admins` e `/ping/health` del backend. |
+| "Credenziali non valide" al login con credenziali giuste | Utente assente in `admins` sul backend, o backend puntato al progetto Firebase sbagliato | Verifica la collezione `admins` e `/ping/health` del backend. Il messaggio è volutamente generico. |
 | Errore di rete al login | Backend non avviato (in locale) o in pausa (Render) | Avvia il backend; in produzione riprova dopo 30-60 secondi. |
-| Ogni chiamata risponde `403` | Token scaduto (12 ore) o assente | Logout e nuovo accesso. |
+| Il browser blocca una chiamata per CORS | Origine non inclusa in `CORS_ORIGINS` sul backend | Aggiungi l'origine esatta e ridispiega il backend. |
+| Il browser blocca script o immagini per CSP | Risorsa esterna non ammessa dalla policy | Aggiungi la sorgente alla direttiva corretta in `firebase.json` e ripubblica l'hosting. |
+| Ogni chiamata risponde `401` | Token scaduto (12 ore), assente o firmato con un altro segreto | Logout e nuovo accesso. |
 | `403` solo su una pagina | Ruolo non ammesso per quella rotta | Controlla il campo `role` dell'utente. |
+| Il socket si chiude e torna al login | Token scaduto o `JWT_SECRET_KEY` cambiata sul backend | Rifai l'accesso. |
 | Dopo il deploy vedo la versione vecchia | Cache del service worker | Vedi [Service worker e cache](#service-worker-e-cache). |
-| La sala d'attesa non si aggiorna | Socket non connesso | Controlla la console del browser: deve esserci una connessione WebSocket verso il backend. |
+| La sala d'attesa non si aggiorna | Socket non connesso o join rifiutato | Controlla la console: deve esserci una WebSocket verso il backend e nessun `connect_error: unauthorized`. |
 | Build fallita per budget | Bundle oltre 5 MB o stili oltre 8 KB | Riduci la dipendenza o alza il budget in `angular.json` (con criterio). |
 | Workflow rosso su `npm ci` | Lockfile non allineato | `npm install`, committa `package-lock.json`. |
 | Pagina bianca dopo il deploy | Errore in fase di bootstrap | Apri la console: cerca errori di import o di versione Angular. |
 
 ## Note e limiti noti
 
-- **`/ticket-config` non ha guard**: la pagina si apre senza login, ma le chiamate al backend
-  falliscono senza token. Da valutare se aggiungere il guard.
 - **Ruolo nel `localStorage`**: il guard si fida del valore salvato. La sicurezza vera è lato
   backend, che ricontrolla il ruolo nel JWT.
 - **Nessun refresh token**: dopo 12 ore l'utente deve rientrare.
+- **JWT in `localStorage`**: resta esposto a un'eventuale XSS. La CSP senza `unsafe-inline`
+  sugli script e la sanitizzazione del ticket riducono la superficie, ma la soluzione completa
+  (cookie `HttpOnly` + refresh token) è fuori da questo intervento.
+- **CSP da mantenere**: ogni nuova risorsa esterna va aggiunta a mano in `firebase.json`.
+  `inlineCritical` è disattivato per non reintrodurre script inline; non riattivarlo senza
+  aggiornare la CSP.
 - **Dipendenze non usate**: `@angular/fire`, `firebase` e `rxfire` sono nel `package.json` ma
   il codice non usa Firestore lato client. Si possono rimuovere.
 - **`VERSION` duplicata**: `src/version.ts` e `src/app/version.ts` contengono `1.0.0` e vanno
@@ -236,8 +298,8 @@ src/
                           login, ticket-config, follow-up, calcolo-compensi,
                           analisi-marketing)
     home/                 pagina di atterraggio
-    services/             auth, guard, interceptor, patient, doctor, template,
-                          whatsapp, marketing-analytics, version
+    services/             auth, guard, interceptor, realtime, patient, doctor,
+                          template, whatsapp, marketing-analytics, version
     shared/               componenti riusabili (kpi-card, chart-card)
     *-modal/              modali di segreteria (aggiungi/modifica paziente, filtro date,
                           aggiungi medico)
@@ -248,6 +310,6 @@ src/
   assets/                 immagini e risorse statiche
   version.ts              versione mostrata nell'app
 ngsw-config.json          cache del service worker
-firebase.json             hosting: pubblica www/, rewrite SPA
+firebase.json             hosting: pubblica www/, rewrite SPA, header di sicurezza e CSP
 angular.json              build, budget, sostituzione ambienti
 ```

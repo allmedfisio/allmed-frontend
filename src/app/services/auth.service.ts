@@ -5,6 +5,7 @@ import { jwtDecode } from 'jwt-decode';
 import { catchError } from 'rxjs/operators';
 import { environment } from 'src/environments/environment';
 import { Router } from '@angular/router';
+import { RealtimeService } from './realtime.service';
 
 export interface UserProfile {
   name: string;
@@ -27,7 +28,7 @@ export class AuthService {
   );
   public role$ = this._role$.asObservable();
 
-  constructor(private http: HttpClient, private router: Router) {
+  constructor(private http: HttpClient, private router: Router, private realtime: RealtimeService) {
     // Carica il profilo solo se c'e' gia' un token valido (es. refresh pagina)
     if (this.isAuthenticated) {
       this.loadProfile();
@@ -66,6 +67,9 @@ export class AuthService {
           // Aggiorno il BehaviorSubject
           this._role$.next(ruolo);
 
+          // Riconnetto il socket con il nuovo token (handshake autenticato)
+          this.realtime.connect();
+
           // Ricarico il profilo con il nuovo token
           this.loadProfile();
         })
@@ -86,6 +90,7 @@ export class AuthService {
   logout(): void {
     localStorage.removeItem('token');
     localStorage.removeItem('role');
+    this.realtime.disconnect();
     this._role$.next(null);
     this._profile$.next(null);
     this.router.navigate(['/login']);

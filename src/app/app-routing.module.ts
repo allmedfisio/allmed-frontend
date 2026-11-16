@@ -55,6 +55,10 @@ const routes: Routes = [
       import('./pages/ticket-config/ticket-config.module').then(
         (m) => m.TicketConfigPageModule,
       ),
+    canActivate: [AuthGuardService],
+    data: {
+      roles: ['admin', 'segreteria'],
+    },
   },
   {
     path: 'follow-up',
