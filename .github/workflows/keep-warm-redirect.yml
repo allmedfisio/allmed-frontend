@@ -1,0 +1,31 @@
+name: Keep warm redirect Render
+
+# Il servizio di redirect su Render (piano free) va in sleep dopo ~15 minuti
+# di inattività: il primo click su un vecchio link /r/... aspetterebbe ~90 s.
+# Un ping ogni 10 minuti lo tiene sveglio (750 h/mese, dentro la quota free).
+#
+# Nota: GitHub sospende i workflow schedulati dopo 60 giorni senza attività
+# nel repository; una push o un run manuale li riattiva.
+#
+# Questo workflow riguarda solo il redirect dei vecchi link: non tocca
+# backend on-prem, database o frontend.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping /ping/health
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 120 \
+            https://allmed-backend.onrender.com/ping/health)
+          echo "HTTP $code"
+          test "$code" = "200"

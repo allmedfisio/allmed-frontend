@@ -71,7 +71,7 @@ Altri comandi:
 | File | Uso | `apiUrl` |
 |---|---|---|
 | `src/environments/environment.ts` | sviluppo | `http://localhost:5000` |
-| `src/environments/environment.prod.ts` | produzione | `https://allmed-backend.onrender.com` |
+| `src/environments/environment.prod.ts` | produzione | `https://desk.taild8427a.ts.net:10000` (Funnel on-prem) |
 
 La sostituzione avviene in build tramite `fileReplacements` in `angular.json`. Per puntare a
 un backend diverso basta modificare il file dell'ambiente e ricompilare.
@@ -163,6 +163,7 @@ Il deploy è automatico, non si carica nulla a mano.
 |---|---|---|
 | `.github/workflows/firebase-hosting-production.yml` | push su `main` | build di produzione e pubblicazione sul canale `live` |
 | `.github/workflows/firebase-hosting-pull-request.yml` | apertura/aggiornamento di una PR | build e anteprima su un canale temporaneo |
+| `.github/workflows/keep-warm-redirect.yml` | ogni 10 minuti | ping al redirect Render per tenerlo sveglio (piano free) |
 
 Dettagli:
 
@@ -171,6 +172,10 @@ Dettagli:
 - Secret usato dal workflow: `FIREBASE_SERVICE_ACCOUNT_ALLMED_MANAGER_FRONTEND`.
 - Node 20 e `npm ci`: se il `package-lock.json` non è allineato a `package.json`, il workflow
   fallisce subito.
+- `keep-warm-redirect`: non riguarda l'app. Il servizio su Render che reindirizza i vecchi link
+  `/r/...` verso la Funnel va in sleep dopo ~15 minuti di inattività (primo click ~90 s), quindi
+  viene pingato ogni 10 minuti. GitHub sospende i workflow schedulati dopo 60 giorni senza
+  attività nel repository: una push li riattiva.
 
 **Rilasciare una modifica**
 
