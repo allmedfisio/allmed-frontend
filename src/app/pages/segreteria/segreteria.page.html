@@ -106,7 +106,7 @@
                       <ion-col size="9">
                         <h2 class="name">{{ patient.full_name }}</h2>
                         <h2 class="study">
-                          Numero: {{ patient.assigned_number }}
+                          Numero: {{ patient.assigned_number || '—' }}
                         </h2>
                         <h2 class="app">
                           Orario appuntamento: {{ patient.appointment_time |
@@ -114,7 +114,7 @@
                         </h2>
                       </ion-col>
                       <ion-col size="3">
-                        <ion-button size="small" (click)="printTicket(patient)">
+                        <ion-button size="small" [disabled]="!patient.assigned_number" (click)="printTicket(patient)">
                           <ion-icon name="print-outline"></ion-icon>
                         </ion-button>
                         <ion-button size="small" (click)="callPatient(patient)">
@@ -177,7 +177,7 @@
                         <ion-col size="9">
                           <h2 class="name">{{ patient.full_name }}</h2>
                           <h2 class="study">
-                            Numero: {{ patient.assigned_number }}
+                            Numero: {{ patient.assigned_number || '—' }}
                           </h2>
                           <h2 class="app">
                             Orario appuntamento: {{ patient.appointment_time |
@@ -230,7 +230,7 @@
                           <ion-col size="9">
                             <h2 class="name">{{ patient.full_name }}</h2>
                             <h2 class="study">
-                              Numero: {{ patient.assigned_number }}
+                              Numero: {{ patient.assigned_number || '—' }}
                             </h2>
                             <h2 class="app">
                               Orario appuntamento: {{ patient.appointment_time |
@@ -284,7 +284,7 @@
                       <ion-col size="9">
                         <h2 class="name">{{ patient.full_name }}</h2>
                         <h2 class="study">
-                          Numero: {{ patient.assigned_number }}
+                          Numero: {{ patient.assigned_number || '—' }}
                         </h2>
                         <h2 class="app">
                           Orario appuntamento: {{ patient.appointment_time |

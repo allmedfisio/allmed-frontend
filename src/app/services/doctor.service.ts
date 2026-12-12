@@ -11,6 +11,13 @@ export interface Doctor {
   name: string;
   study: number | string;
   last_patient?: string;
+  medistudio_doctor_id?: number | null;
+}
+
+export interface DoctorList {
+  medistudio_doctor_id: number;
+  name: string;
+  study: string | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -49,26 +56,25 @@ export class DoctorService {
     return this.http.get<Doctor[]>(`${environment.apiUrl}/doctors/all-doctors`);
   }
 
-  /** Ottiene la lista di tutti i nomi dei medici disponibili dalla collection doctor-list */
-  getDoctorList(): Observable<string[]> {
-    return this.http.get<string[]>(`${environment.apiUrl}/doctors/doctor-list`);
-  }
-
-  /** Aggiunge un nuovo nome alla lista dei medici disponibili */
-  addDoctorName(name: string): Observable<{ message: string; name: string }> {
-    return this.http.post<{ message: string; name: string }>(
+  /** Ottiene i medici disponibili da Medistudio (nome + studio + id). */
+  getDoctorList(): Observable<DoctorList[]> {
+    return this.http.get<DoctorList[]>(
       `${environment.apiUrl}/doctors/doctor-list`,
-      { name },
     );
   }
 
   //Aggiunge un nuovo medico
-  addDoctor(name: string, study: number | string): Observable<Doctor> {
+  addDoctor(
+    name: string,
+    study: number | string,
+    medistudioDoctorId?: number,
+  ): Observable<Doctor> {
+    const body: Record<string, unknown> = { name, study };
+    if (medistudioDoctorId) {
+      body['medistudio_doctor_id'] = medistudioDoctorId;
+    }
     return this.http
-      .post<Doctor>(`${environment.apiUrl}/doctors`, {
-        name,
-        study,
-      })
+      .post<Doctor>(`${environment.apiUrl}/doctors`, body)
       .pipe(tap(() => this.loadDoctors()));
   }
 

@@ -16,10 +16,11 @@
       [(ngModel)]="selectedDoctor"
       name="selectedDoctor"
       placeholder="Seleziona dottore"
+      (ionChange)="onDoctorChange()"
       required
     >
       <ion-select-option *ngFor="let doc of doctors" [value]="doc">
-        {{ doc }}
+        {{ doc.name }}
       </ion-select-option>
     </ion-select>
   </ion-item>
@@ -32,7 +33,7 @@
       required
     >
       <ion-select-option *ngFor="let s of studies" [value]="s">
-        {{ s === "Palestra" ? s : "Studio " + s }}
+        {{ s }}
       </ion-select-option>
     </ion-select>
   </ion-item>

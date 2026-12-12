@@ -337,11 +337,11 @@ export class SegreteriaPage implements OnInit {
       // Ottieni i medici attivi per ottenere gli ID (opzionale)
       const activeDoctors = await firstValueFrom(this.doctorService.doctors$);
 
-      // Crea una mappa per il matching flessibile: nome normalizzato -> nome originale dalla doctor-list
+      // Crea una mappa per il matching flessibile: nome normalizzato -> nome originale da Medistudio
       const doctorNameMap = new Map<string, string>();
-      doctorList.forEach((doctorName) => {
-        const normalized = this.normalizeDoctorName(doctorName);
-        doctorNameMap.set(normalized, doctorName);
+      doctorList.forEach((doctor) => {
+        const normalized = this.normalizeDoctorName(doctor.name);
+        doctorNameMap.set(normalized, doctor.name);
       });
 
       // Crea una mappa per gli ID attivi: nome normalizzato -> ID attivo (se esiste)
@@ -820,6 +820,13 @@ export class SegreteriaPage implements OnInit {
   // Print del ticket: nessun document.write e nessun HTML interpolato.
   async printTicket(patient: Patient) {
     if (!this.ticketTpl) return;
+    if (patient.assigned_number === null || patient.assigned_number === undefined) {
+      await this.presentToast(
+        "Il numero di coda viene assegnato all'arrivo",
+        'warning',
+      );
+      return;
+    }
 
     const tpl = this.ticketTpl;
     const num = patient.assigned_number;
@@ -974,7 +981,7 @@ export class SegreteriaPage implements OnInit {
 
   // Toast
 
-  async presentToast(message: string, color: 'success' | 'danger') {
+  async presentToast(message: string, color: 'success' | 'warning' | 'danger') {
     const toast = await this.toastCtrl.create({
       message,
       duration: 2000,

@@ -9,7 +9,7 @@ import { RealtimeService } from './realtime.service';
 export interface Patient {
   id: string;
   full_name: string;
-  assigned_number: number;
+  assigned_number: number | null;
   assigned_study?: number | string; // mantenuto per retrocompatibilità, deprecato
   assigned_doctor_id?: string;
   assigned_doctor_name?: string;
