@@ -9,7 +9,6 @@ import {
 import {
   ModalController,
   ToastController,
-  LoadingController,
   AlertController,
   MenuController,
 } from '@ionic/angular';
@@ -34,9 +33,34 @@ import {
 } from 'src/app/services/template.service';
 import { VersionService } from 'src/app/services/version.service';
 import { WhatsappService } from 'src/app/services/whatsapp.service';
-import * as XLSX from 'xlsx';
 import DOMPurify from 'dompurify';
 import { DateFilterModalComponent } from 'src/app/date-filter-modal/date-filter-modal.component';
+import { HttpClient } from '@angular/common/http';
+import { environment } from 'src/environments/environment';
+
+interface SyncRun {
+  id: number;
+  startedAt: string | null;
+  finishedAt: string | null;
+  status: string;
+  appointmentsRead: number;
+  patientsCreated: number;
+  patientsUpdated: number;
+  patientsSkipped: number;
+  patientsCancelled: number;
+  patientsMoved: number;
+  errorMessage: string | null;
+}
+
+interface SyncStatus {
+  source: string;
+  intervalMs: number;
+  staleAfterMs: number;
+  stale: boolean;
+  ageSeconds: number | null;
+  pendingEvents: number;
+  lastRun: SyncRun | null;
+}
 
 interface PatientGroup {
   study: number | string;
@@ -83,6 +107,11 @@ export class SegreteriaPage implements OnInit {
   ticketTpl!: TicketTemplate;
   private tplSub?: Subscription;
 
+  // Stato del sync Medistudio (aggiornato via /sync/status)
+  syncStatus: SyncStatus | null = null;
+  syncError = false;
+  private syncTimer?: ReturnType<typeof setInterval>;
+
   // Campi per le modali
   fullName: string = '';
   assignedStudy: number | null = null;
@@ -90,9 +119,6 @@ export class SegreteriaPage implements OnInit {
   doctorStudy: number = NaN;
   smsSent: Set<string> = new Set();
   sendingWhatsApp: Set<string> = new Set();
-
-  // File per upload excel
-  file: File | null = null;
 
   // Dati dell'user -> Da modificare
   userName: string = 'Nome Utente';
@@ -102,7 +128,6 @@ export class SegreteriaPage implements OnInit {
   constructor(
     private modalController: ModalController,
     private toastCtrl: ToastController,
-    private loadingCtrl: LoadingController,
     private alertCtrl: AlertController,
     private menuCtrl: MenuController,
     private patientService: PatientService,
@@ -113,6 +138,7 @@ export class SegreteriaPage implements OnInit {
     private cdr: ChangeDetectorRef,
     private versionService: VersionService,
     private whatsappService: WhatsappService,
+    private http: HttpClient,
   ) {
     this.appVersion = this.versionService.getVersion();
   }
@@ -177,6 +203,10 @@ export class SegreteriaPage implements OnInit {
       map((list) => this.groupByStudy(list)),
     );
 
+    // Stato del sync Medistudio: subito e poi ogni 15 s.
+    this.loadSyncStatus();
+    this.syncTimer = setInterval(() => this.loadSyncStatus(), 15_000);
+
     // Precarico il template del ticket
     runInInjectionContext(this.injector, () => {
       this.tplSub = this.tplService.getTemplate().subscribe((tpl) => {
@@ -201,6 +231,92 @@ export class SegreteriaPage implements OnInit {
 
   ngOnDestroy() {
     this.tplSub?.unsubscribe();
+    if (this.syncTimer) {
+      clearInterval(this.syncTimer);
+    }
+  }
+
+  // ===== Sync Medistudio =====
+
+  loadSyncStatus(): void {
+    this.http.get<SyncStatus>(`${environment.apiUrl}/sync/status`).subscribe({
+      next: (status) => {
+        this.syncStatus = status;
+        this.syncError = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.syncError = true;
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  syncState(): 'ok' | 'stale' | 'error' | 'unknown' {
+    if (this.syncError) return 'unknown';
+    if (!this.syncStatus) return 'unknown';
+    if (this.syncStatus.lastRun?.status === 'error') return 'error';
+    return this.syncStatus.stale ? 'stale' : 'ok';
+  }
+
+  syncText(): string {
+    if (this.syncError) return 'Medistudio: stato non disponibile';
+    const status = this.syncStatus;
+    if (!status) return 'Medistudio: verifica sync…';
+    if (status.lastRun?.status === 'error') {
+      return 'Medistudio: ultimo sync in errore';
+    }
+    if (!status.lastRun) return 'Medistudio: nessun sync eseguito';
+    const age = status.ageSeconds ?? 0;
+    if (status.stale) return `Medistudio: sync fermo da ${age} s`;
+    return `Medistudio: aggiornato ${age} s fa`;
+  }
+
+  syncChipColor(): string {
+    switch (this.syncState()) {
+      case 'ok':
+        return 'success';
+      case 'stale':
+        return 'warning';
+      case 'error':
+        return 'danger';
+      default:
+        return 'medium';
+    }
+  }
+
+  syncChipText(): string {
+    const state = this.syncState();
+    if (state === 'unknown') {
+      return this.syncStatus || this.syncError ? 'Medistudio ?' : 'Medistudio…';
+    }
+    if (state === 'error') return 'Medistudio errore';
+    if (state === 'stale') return 'Medistudio fermo';
+    const age = this.syncStatus?.ageSeconds ?? 0;
+    return `Medistudio ${age}s`;
+  }
+
+  /** Chiude la segnalazione di spostamento/disdetta senza toccare la coda. */
+  ackMedistudioEvent(patient: Patient): void {
+    this.http
+      .post<void>(
+        `${environment.apiUrl}/sync/patients/${patient.id}/ack`,
+        {},
+      )
+      .subscribe({
+        next: () => {
+          this.presentToast('Segnalazione Medistudio chiusa', 'success');
+          this.loadSyncStatus();
+        },
+        error: () =>
+          this.presentToast('Impossibile chiudere la segnalazione', 'danger'),
+      });
+  }
+
+  eventLabel(patient: Patient): string {
+    return patient.medistudio_event === 'annullato'
+      ? 'Disdetto in Medistudio'
+      : 'Spostato in Medistudio';
   }
 
   // Funzioni di Patient
@@ -284,175 +400,6 @@ export class SegreteriaPage implements OnInit {
 
   removeDoctor(id: string) {
     this.doctorService.removeDoctor(id).subscribe();
-  }
-
-  // Funzioni per upload e parsing documento excel pazienti
-  onFileSelected(event: Event) {
-    const input = event.target as HTMLInputElement;
-    this.file = input.files && input.files.length ? input.files[0] : null;
-    this.importPatients();
-  }
-
-  async importPatients() {
-    if (!this.file) return;
-    // ① Presenta lo spinner
-    const loading = await this.loadingCtrl.create({
-      message: 'Caricamento pazienti…',
-      spinner: 'crescent',
-    });
-    await loading.present();
-
-    try {
-      // Estrai righe da XLS
-      const buffer = await this.file.arrayBuffer();
-      const workbook = XLSX.read(buffer, { type: 'array' });
-      const sheet = workbook.Sheets[workbook.SheetNames[0]];
-      const rows: any[] = XLSX.utils.sheet_to_json(sheet, {
-        header: 1,
-        raw: true,
-      });
-
-      // Trova indici delle colonne
-      const headers = rows[0] as string[];
-      const idxDate = headers.indexOf('Data Ora');
-      const idxName = headers.indexOf('Paziente');
-      const idxDoctor = headers.indexOf('Medico');
-      // Cerca la colonna del telefono con nomi diversi
-      let idxPhone = headers.indexOf('Telefono');
-      if (idxPhone < 0) idxPhone = headers.indexOf('Phone');
-      if (idxPhone < 0) idxPhone = headers.indexOf('Cellulare');
-
-      if (idxDate < 0 || idxName < 0 || idxDoctor < 0) {
-        console.error('Colonne mancanti:', headers);
-        throw new Error(
-          'Assicurati che gli header siano esattamente "Data Ora", "Paziente", "Medico"',
-        );
-      }
-
-      // Ottieni la lista di tutti i nomi dalla doctor-list per la validazione
-      const doctorList = await firstValueFrom(
-        this.doctorService.getDoctorList(),
-      );
-
-      // Ottieni i medici attivi per ottenere gli ID (opzionale)
-      const activeDoctors = await firstValueFrom(this.doctorService.doctors$);
-
-      // Crea una mappa per il matching flessibile: nome normalizzato -> nome originale da Medistudio
-      const doctorNameMap = new Map<string, string>();
-      doctorList.forEach((doctor) => {
-        const normalized = this.normalizeDoctorName(doctor.name);
-        doctorNameMap.set(normalized, doctor.name);
-      });
-
-      // Crea una mappa per gli ID attivi: nome normalizzato -> ID attivo (se esiste)
-      const activeDoctorIdMap = new Map<string, string>();
-      activeDoctors.forEach((activeDoc) => {
-        const normalized = this.normalizeDoctorName(activeDoc.name);
-        activeDoctorIdMap.set(normalized, activeDoc.id);
-      });
-
-      // Filtra e mappa i pazienti
-      const dataRows = rows
-        .slice(1)
-        // rimuovo righe incomplete
-        .filter((r) => r[idxDate] != null && r[idxName] && r[idxDoctor]);
-
-      const patients = dataRows.map((r) => {
-        // Parsing Data/Ora
-        const rawDate = r[idxDate];
-        let dt: Date;
-
-        if (typeof rawDate === 'number') {
-          // seriale Excel
-          const d = XLSX.SSF.parse_date_code(rawDate);
-          dt = new Date(Date.UTC(d.y, d.m - 1, d.d, d.H, d.M, d.S));
-        } else {
-          // stringa “11/06/2025 18:00:00” (anche con doppio spazio)
-          const txt = String(rawDate).trim().replace(/\s+/g, ' ');
-          const [datePart, timePart] = txt.split(' ');
-          const [day, month, year] = datePart.split('/').map((n) => +n);
-          const [hour, minute, second] = timePart.split(':').map((n) => +n);
-          dt = new Date(year, month - 1, day, hour, minute, second);
-        }
-
-        if (isNaN(dt.getTime())) {
-          throw new Error(`Data non valida: ${rawDate}`);
-        }
-
-        // Parsing medico: cerchiamo l'ID del medico dal nome
-        const rawDoctor = String(r[idxDoctor]).trim();
-
-        // Normalizza il nome del medico per il matching flessibile
-        const normalizedInput = this.normalizeDoctorName(rawDoctor);
-
-        // Validazione: verifica che il medico esista nella doctor-list e trova il nome corretto
-        let matchedDoctorName = null;
-        for (const [
-          normalizedDbName,
-          originalName,
-        ] of doctorNameMap.entries()) {
-          if (this.isDoctorMatch(normalizedInput, normalizedDbName)) {
-            matchedDoctorName = originalName;
-            break;
-          }
-        }
-
-        if (!matchedDoctorName) {
-          throw new Error(
-            `Medico "${rawDoctor}" non trovato. Verificare che il nome sia corretto. Sono accettate anche forme abbreviate come "Delfino" per "dott.ssa Delfino Claudia".`,
-          );
-        }
-
-        // Camel Case nome
-        const rawName = String(r[idxName]).trim();
-        const full_name = this.toCamelCase(rawName);
-
-        // crea una ISO senza 'Z', es. "2025-06-11T18:30:00"
-        const localIso = dt.toISOString().slice(0, 19);
-
-        const phoneVal =
-          idxPhone >= 0 && r[idxPhone] != null
-            ? String(r[idxPhone]).trim()
-            : undefined;
-
-        return {
-          full_name,
-          assigned_doctor: matchedDoctorName,
-          appointment_time: localIso,
-          status: 'prenotato',
-          ...(phoneVal ? { phone: phoneVal } : {}),
-        };
-      });
-
-      if (!patients.length) {
-        console.warn('Nessun paziente valido trovato.');
-        return;
-      }
-
-      // Invio al backend
-      await this.patientService.bulkCreate(patients).toPromise();
-
-      // Success toast
-      const toast = await this.toastCtrl.create({
-        message: `✓ Importati ${patients.length} pazienti con successo`,
-        duration: 3000,
-        color: 'success',
-      });
-      await toast.present();
-
-      this.file = null;
-    } catch (err: any) {
-      console.error(err);
-      const toast = await this.toastCtrl.create({
-        message: `⚠ Errore durante l'importazione: ${err.message || 'Verifica il file Excel'}`,
-        duration: 4000,
-        color: 'danger',
-      });
-      await toast.present();
-    } finally {
-      // ⑦ Nascondi spinner
-      await loading.dismiss();
-    }
   }
 
   // ========== Helpers ==========
@@ -679,64 +626,6 @@ export class SegreteriaPage implements OnInit {
     return !isNaN(Number(value));
   }
 
-  // Convertire i nomi dei pazienti caricati in CamelCase
-  private toCamelCase(name: string): string {
-    return name
-      .toLowerCase()
-      .split(/\s+/)
-      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-      .join(' ');
-  }
-
-  // Normalizza il nome di un medico per il matching flessibile
-  // Rimuove prefissi, converte in lowercase e trimma
-  private normalizeDoctorName(name: string): string {
-    return name
-      .toLowerCase()
-      .replace(/^(dott\.?\s*ssa\.?|dott\.?|dr\.?|prof\.?|d\.o\.)\s*/i, '') // Rimuove prefissi completi
-      .trim();
-  }
-
-  // Verifica se due nomi di medici corrispondono in modo flessibile ma preciso
-  // Richiede che almeno il cognome corrisponda esattamente
-  private isDoctorMatch(input: string, dbName: string): boolean {
-    // Se l'input corrisponde esattamente al nome normalizzato del database
-    if (input === dbName) {
-      return true;
-    }
-
-    // Dividi entrambi i nomi in parti (nome, cognome, titoli, etc.)
-    const inputParts = input.split(/\s+/);
-    const dbParts = dbName.split(/\s+/);
-
-    // Estrai il cognome (ultima parte significativa, ignorando titoli)
-    const getLastName = (parts: string[]) => {
-      // Filtra parti che sembrano titoli
-      const filtered = parts.filter(
-        (part) => !/^(dott\.?|dr\.?|prof\.?)$/i.test(part),
-      );
-      return filtered.length > 0 ? filtered[filtered.length - 1] : '';
-    };
-
-    const inputLastName = getLastName(inputParts);
-    const dbLastName = getLastName(dbParts);
-
-    // Il cognome deve corrispondere esattamente (case-insensitive)
-    if (
-      inputLastName &&
-      dbLastName &&
-      inputLastName.toLowerCase() === dbLastName.toLowerCase()
-    ) {
-      return true;
-    }
-
-    // Fallback: se una parte dell'input corrisponde esattamente a una parte del db
-    return inputParts.some((inputPart) =>
-      dbParts.some(
-        (dbPart) => inputPart.toLowerCase() === dbPart.toLowerCase(),
-      ),
-    );
-  }
 
   // Verifica se una stringa è un UUID valido
   private isValidUUID(str: string): boolean {

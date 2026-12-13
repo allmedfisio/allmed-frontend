@@ -9,17 +9,32 @@
   </ion-toolbar>
 </ion-header>
 
+<ion-item *ngIf="isMedistudioPatient" lines="none">
+  <ion-note color="medium">
+    Dati sincronizzati da Medistudio: nome, telefono, medico e orario sono
+    in sola lettura. Le modifiche vanno fatte in Medistudio.
+  </ion-note>
+</ion-item>
+
 <ion-item>
   <ion-label position="stacked">Nome</ion-label>
-  <ion-input [(ngModel)]="fullName"></ion-input>
+  <ion-input [(ngModel)]="fullName" [disabled]="isMedistudioPatient"></ion-input>
 </ion-item>
 <ion-item>
   <ion-label position="stacked">Telefono</ion-label>
-  <ion-input [(ngModel)]="phone" type="tel"></ion-input>
+  <ion-input
+    [(ngModel)]="phone"
+    type="tel"
+    [disabled]="isMedistudioPatient"
+  ></ion-input>
 </ion-item>
 <ion-item>
   <ion-label position="stacked">Medico</ion-label>
-  <ion-select [(ngModel)]="assignedDoctor" placeholder="Seleziona medico">
+  <ion-select
+    [(ngModel)]="assignedDoctor"
+    placeholder="Seleziona medico"
+    [disabled]="isMedistudioPatient"
+  >
     <ion-select-option *ngFor="let doctor of doctors" [value]="doctor.name">
       {{ doctor.name }} ({{
         doctor.study === "Palestra" ? doctor.study : "Studio " + doctor.study
@@ -34,13 +49,18 @@
     [(ngModel)]="orarioAppuntamento"
     (ionChange)="aggiornaDataCompleta()"
     interface="popover"
+    [disabled]="isMedistudioPatient"
   >
     <ion-select-option *ngFor="let orario of orariDisponibili" [value]="orario">
       {{ orario }}
     </ion-select-option>
   </ion-select>
 </ion-item>
-<ion-button expand="full" class="modal-button" (click)="save()"
+<ion-button
+  expand="full"
+  class="modal-button"
+  (click)="save()"
+  [disabled]="isMedistudioPatient"
   >Salva</ion-button
 >
 <ion-button

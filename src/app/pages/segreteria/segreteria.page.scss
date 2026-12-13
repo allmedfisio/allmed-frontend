@@ -97,3 +97,41 @@ ion-avatar {
   z-index: 10;
   font-weight: 500;
 }
+
+/* Stato del sync Medistudio: chip compatto in alto a sinistra */
+.sync-chip {
+  height: 1.9rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin: 0 0.25rem;
+
+  ion-icon {
+    font-size: 1rem;
+  }
+
+  ion-label {
+    margin: 0 0 0 0.2rem;
+  }
+}
+
+/* Segnalazioni di spostamento/disdetta da Medistudio */
+.medistudio-event {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-bottom: 0.15rem;
+
+  ion-badge {
+    font-size: 0.78rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 6px;
+  }
+
+  ion-button {
+    --padding-start: 0.35rem;
+    --padding-end: 0.35rem;
+    margin: 0;
+    text-transform: none;
+  }
+}

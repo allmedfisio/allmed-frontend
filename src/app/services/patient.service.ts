@@ -18,10 +18,13 @@ export interface Patient {
     | 'in_attesa'
     | 'in_visita'
     | 'completato'
-    | 'in_archivio';
+    | 'in_archivio'
+    | 'annullato';
   phone?: string;
   last_visit_date?: string;
   appointment_time: string;
+  medistudio_appointment_id?: number | null;
+  medistudio_event?: 'annullato' | 'spostato' | null;
 }
 
 /** Payload minimo della sala d'attesa: nessun dato anagrafico. */

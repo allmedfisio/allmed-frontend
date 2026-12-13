@@ -35,10 +35,11 @@ export class MedicoPage implements OnInit, OnDestroy {
     //Recupera lo studio dalla route: /medico/:id
     this.myStudyId = Number(this.route.snapshot.paramMap.get('id'));
 
-    const stored = localStorage.getItem('myStudyId');
-    if (stored) {
-      // già impostato: avvia direttamente
-      this.initForStudy(+stored);
+    const stored = this.normalizeStudy(localStorage.getItem('myStudyId'));
+    if (/^\d+$/.test(stored)) {
+      // già impostato (anche come "Studio 3"): normalizza e avvia
+      localStorage.setItem('myStudyId', stored);
+      this.initForStudy(Number(stored));
     } else {
       // primo avvio: chiedi allo user di selezionare
       this.selectStudy();
@@ -60,8 +61,11 @@ export class MedicoPage implements OnInit, OnDestroy {
       this.patientService.studioPatients$,
       this.doctorService.doctors$,
     ]).subscribe(([patients, doctors]) => {
-      // Trova tutti i medici di questo studio
-      const doctorsInStudy = doctors.filter((d) => d.study === this.myStudyId);
+      // "Studio 3" (medico) e 3 (route) sono lo stesso studio.
+      const myStudyKey = this.normalizeStudy(this.myStudyId);
+      const doctorsInStudy = doctors.filter(
+        (d) => this.normalizeStudy(d.study) === myStudyKey,
+      );
       const doctorIds = doctorsInStudy.map((d) => d.id);
 
       // Filtra pazienti assegnati ai medici di questo studio
@@ -80,6 +84,12 @@ export class MedicoPage implements OnInit, OnDestroy {
         );
       this.nextPatient = waiting.length ? waiting[0] : null;
     });
+  }
+
+  private normalizeStudy(value: number | string | null | undefined): string {
+    return String(value ?? '')
+      .replace(/^Studio\s*/i, '')
+      .trim();
   }
 
   async selectStudy() {

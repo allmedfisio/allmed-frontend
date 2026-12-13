@@ -25,6 +25,8 @@ export class EditPatientModalComponent implements OnInit {
   orariDisponibili: string[] = [];
   orarioAppuntamento: string = '';
   doctors: Doctor[] = [];
+  /** Paziente sincronizzato da Medistudio: anagrafica in sola lettura. */
+  isMedistudioPatient = false;
 
   constructor(
     private modalCtrl: ModalController,
@@ -34,6 +36,7 @@ export class EditPatientModalComponent implements OnInit {
   ) {}
 
   ngOnInit() {
+    this.isMedistudioPatient = !!this.patientData.medistudio_appointment_id;
     // inizializza i form fields con i dati correnti
     this.fullName = this.patientData.full_name;
     this.assignedDoctor = this.patientData.assigned_doctor_name || '';

@@ -9,9 +9,16 @@
         >
         </ion-img>
       </ion-button>
-      <ion-button expand="block" (click)="fileInput.click()">
-        <ion-icon slot="icon-only" name="cloud-upload-outline"></ion-icon>
-      </ion-button>
+      <ion-chip
+        class="sync-chip"
+        [color]="syncChipColor()"
+        [title]="syncText()"
+      >
+        <ion-icon
+          [name]="syncState() === 'ok' ? 'cloud-done-outline' : 'cloud-offline-outline'"
+        ></ion-icon>
+        <ion-label>{{ syncChipText() }}</ion-label>
+      </ion-chip>
       <ion-badge
         class="follow-up-badge"
         color="secondary"
@@ -23,13 +30,6 @@
     </ion-buttons>
 
     <ion-title>Segreteria</ion-title>
-    <input
-      #fileInput
-      type="file"
-      hidden
-      (change)="onFileSelected($event)"
-      accept=".xls,.xlsx"
-    />
     <ion-buttons slot="end">
       <ion-chip id="user-avatar-button" color="light">
         <ion-avatar>
@@ -105,6 +105,23 @@
                     <ion-row>
                       <ion-col size="9">
                         <h2 class="name">{{ patient.full_name }}</h2>
+                        <div
+                          class="medistudio-event"
+                          *ngIf="patient.medistudio_event"
+                        >
+                          <ion-badge
+                            [color]="patient.medistudio_event === 'annullato' ? 'danger' : 'warning'"
+                          >
+                            {{ eventLabel(patient) }}
+                          </ion-badge>
+                          <ion-button
+                            size="small"
+                            fill="clear"
+                            (click)="ackMedistudioEvent(patient)"
+                          >
+                            Presa visione
+                          </ion-button>
+                        </div>
                         <h2 class="study">
                           Numero: {{ patient.assigned_number || '—' }}
                         </h2>
@@ -176,6 +193,23 @@
                       <ion-row>
                         <ion-col size="9">
                           <h2 class="name">{{ patient.full_name }}</h2>
+                          <div
+                            class="medistudio-event"
+                            *ngIf="patient.medistudio_event"
+                          >
+                            <ion-badge
+                              [color]="patient.medistudio_event === 'annullato' ? 'danger' : 'warning'"
+                            >
+                              {{ eventLabel(patient) }}
+                            </ion-badge>
+                            <ion-button
+                              size="small"
+                              fill="clear"
+                              (click)="ackMedistudioEvent(patient)"
+                            >
+                              Presa visione
+                            </ion-button>
+                          </div>
                           <h2 class="study">
                             Numero: {{ patient.assigned_number || '—' }}
                           </h2>
@@ -229,6 +263,23 @@
                         <ion-row>
                           <ion-col size="9">
                             <h2 class="name">{{ patient.full_name }}</h2>
+                            <div
+                              class="medistudio-event"
+                              *ngIf="patient.medistudio_event"
+                            >
+                              <ion-badge
+                                [color]="patient.medistudio_event === 'annullato' ? 'danger' : 'warning'"
+                              >
+                                {{ eventLabel(patient) }}
+                              </ion-badge>
+                              <ion-button
+                                size="small"
+                                fill="clear"
+                                (click)="ackMedistudioEvent(patient)"
+                              >
+                                Presa visione
+                              </ion-button>
+                            </div>
                             <h2 class="study">
                               Numero: {{ patient.assigned_number || '—' }}
                             </h2>
@@ -283,6 +334,23 @@
                     <ion-row>
                       <ion-col size="9">
                         <h2 class="name">{{ patient.full_name }}</h2>
+                        <div
+                          class="medistudio-event"
+                          *ngIf="patient.medistudio_event"
+                        >
+                          <ion-badge
+                            [color]="patient.medistudio_event === 'annullato' ? 'danger' : 'warning'"
+                          >
+                            {{ eventLabel(patient) }}
+                          </ion-badge>
+                          <ion-button
+                            size="small"
+                            fill="clear"
+                            (click)="ackMedistudioEvent(patient)"
+                          >
+                            Presa visione
+                          </ion-button>
+                        </div>
                         <h2 class="study">
                           Numero: {{ patient.assigned_number || '—' }}
                         </h2>
