@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>ALLMEDfisio — Reindirizzamento</title>
+    <style>
+      :root {
+        color-scheme: light;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: #f5f7fa;
+        color: #0a3d66;
+        font-family:
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+      }
+      main {
+        width: 100%;
+        max-width: 420px;
+        padding: 32px 24px;
+        border-radius: 16px;
+        background: #ffffff;
+        box-shadow: 0 8px 30px rgba(10, 61, 102, 0.12);
+        text-align: center;
+      }
+      img {
+        width: 92px;
+        height: 92px;
+        object-fit: contain;
+      }
+      h1 {
+        margin: 18px 0 8px;
+        font-size: 1.5rem;
+        letter-spacing: 0.02em;
+      }
+      p {
+        margin: 0 0 10px;
+        line-height: 1.5;
+        font-size: 1rem;
+      }
+      .muted {
+        color: #5b6b7a;
+        font-size: 0.9rem;
+      }
+      a {
+        color: #0a3d66;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/assets/logo-clinica.png" alt="ALLMEDfisio" />
+      <h1>ALLMEDfisio</h1>
+      <p>Ti stiamo portando alla pagina della recensione…</p>
+      <p class="muted">
+        Se non succede automaticamente,
+        <a id="fallback" href="https://www.allmedfisio.it/">continua qui</a>.
+      </p>
+      <noscript>
+        <p class="muted">
+          Attiva JavaScript oppure vai su
+          <a href="https://www.allmedfisio.it/">www.allmedfisio.it</a>.
+        </p>
+      </noscript>
+    </main>
+    <script src="/assets/redirect/r.js"></script>
+  </body>
+</html>

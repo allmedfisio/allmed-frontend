@@ -8,6 +8,10 @@
     ],
     "rewrites": [
       {
+        "source": "/r/**",
+        "destination": "/assets/redirect/r.html"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }

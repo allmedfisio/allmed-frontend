@@ -139,6 +139,7 @@
                         </ion-button>
                         <ion-button
                           size="small"
+                          *ngIf="!patient.medistudio_appointment_id"
                           (click)="openEditPatientModal(patient)"
                         >
                           <ion-icon name="create-outline"></ion-icon>
@@ -227,6 +228,7 @@
                           </ion-button>
                           <ion-button
                             size="small"
+                            *ngIf="!patient.medistudio_appointment_id"
                             (click)="openEditPatientModal(patient)"
                           >
                             <ion-icon name="create-outline"></ion-icon>
@@ -299,6 +301,7 @@
                             </ion-button>
                             <ion-button
                               size="small"
+                              *ngIf="!patient.medistudio_appointment_id"
                               (click)="openEditPatientModal(patient)"
                             >
                               <ion-icon name="create-outline"></ion-icon>
