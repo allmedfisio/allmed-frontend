@@ -77,6 +77,15 @@ interface DateGroup {
   groups: PatientGroup[]; // i gruppi per studio in quel giorno
 }
 
+/** Data di oggi (Europe/Rome del browser) in formato YYYY-MM-DD. */
+function localTodayStr(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 @Component({
   selector: 'app-segreteria',
   templateUrl: './segreteria.page.html',
@@ -97,7 +106,7 @@ export class SegreteriaPage implements OnInit {
   followUpCount$!: Observable<number>;
 
   // Filtro data per i prenotati
-  filterDatePrenotati: string = new Date().toISOString().split('T')[0];
+  filterDatePrenotati: string = localTodayStr();
   private filterDatePrenotati$ = new BehaviorSubject<string>(
     this.filterDatePrenotati,
   );
@@ -379,7 +388,7 @@ export class SegreteriaPage implements OnInit {
 
       if (errorMsg.includes('non è attualmente attivo')) {
         this.presentToast(
-          `⚠ ${patient.assigned_doctor_name} non è disponibile al momento. Attivalo prima di segnare l'arrivo`,
+          `⚠ ${patient.assigned_doctor_name} non è disponibile al momento. Riassegna il paziente a un medico attivo prima dell'arrivo`,
           'danger',
         );
       } else if (errorMsg.includes('Nessun medico')) {
@@ -533,8 +542,8 @@ export class SegreteriaPage implements OnInit {
     inVisit: PatientGroup[];
     completed: PatientGroup[];
   } {
-    // Data odierna
-    const todayStr = new Date().toISOString().split('T')[0];
+    // Data odierna (locale, come appointment_time)
+    const todayStr = localTodayStr();
 
     const byStatus = (status: Patient['status']) => {
       // Filtro per status
@@ -594,20 +603,23 @@ export class SegreteriaPage implements OnInit {
         doctorToStudyMap.set(d.id, d.study);
       });
 
+      // Studio del paziente: prima dal medico attivo, poi dal campo studio
+      // (Medistudio) e, se il medico non è più in turno oggi, in un gruppo
+      // di fallback così il paziente resta visibile e riassegnabile.
+      const studyOf = (p: Patient): number | string => {
+        if (p.assigned_doctor_id) {
+          const docStudy = doctorToStudyMap.get(p.assigned_doctor_id);
+          if (docStudy !== undefined) return docStudy;
+        }
+        if (p.assigned_study !== undefined && p.assigned_study !== null) {
+          return p.assigned_study;
+        }
+        if (p.study) return p.study;
+        return 'Senza studio';
+      };
+
       // Estrai gli studi unici dai pazienti tramite i loro medici assegnati
-      const studies = Array.from(
-        new Set(
-          slice
-            .map((p) => {
-              // Prova assigned_doctor_id prima, poi assigned_study come fallback
-              if (p.assigned_doctor_id) {
-                return doctorToStudyMap.get(p.assigned_doctor_id);
-              }
-              return p.assigned_study;
-            })
-            .filter((study): study is number | string => study !== undefined),
-        ),
-      ).sort((a, b) => {
+      const studies = Array.from(new Set(slice.map(studyOf))).sort((a, b) => {
         const aIsNum = typeof a === 'number';
         const bIsNum = typeof b === 'number';
 
@@ -628,15 +640,7 @@ export class SegreteriaPage implements OnInit {
 
       return studies.map((study) => ({
         study,
-        patients: slice.filter((p) => {
-          // Controlla se il paziente appartiene a questo studio
-          if (p.assigned_doctor_id) {
-            const docStudy = doctorToStudyMap.get(p.assigned_doctor_id);
-            return docStudy === study;
-          }
-          // Fallback su assigned_study per retrocompatibilità
-          return p.assigned_study === study;
-        }),
+        patients: slice.filter((p) => studyOf(p) === study),
       }));
     };
     return {

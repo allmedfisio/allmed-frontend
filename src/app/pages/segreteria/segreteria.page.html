@@ -243,6 +243,14 @@
                           </ion-button>
                           <ion-button
                             size="small"
+                            color="secondary"
+                            title="Riassegna medico"
+                            (click)="reassignDoctor(patient)"
+                          >
+                            <ion-icon name="swap-horizontal-outline"></ion-icon>
+                          </ion-button>
+                          <ion-button
+                            size="small"
                             *ngIf="!patient.medistudio_appointment_id"
                             (click)="openEditPatientModal(patient)"
                           >
@@ -316,6 +324,14 @@
                               <ion-icon
                                 name="checkmark-done-outline"
                               ></ion-icon>
+                            </ion-button>
+                            <ion-button
+                              size="small"
+                              color="secondary"
+                              title="Riassegna medico"
+                              (click)="reassignDoctor(patient)"
+                            >
+                              <ion-icon name="swap-horizontal-outline"></ion-icon>
                             </ion-button>
                             <ion-button
                               size="small"
