@@ -398,8 +398,127 @@ export class SegreteriaPage implements OnInit {
 
   // Funzioni di Doctor
 
-  removeDoctor(id: string) {
-    this.doctorService.removeDoctor(id).subscribe();
+  async reassignDoctor(patient: Patient): Promise<void> {
+    const doctors = await firstValueFrom(this.doctorService.doctors$);
+    const candidates = doctors.filter(
+      (d) => d.id !== patient.assigned_doctor_id,
+    );
+    if (candidates.length === 0) {
+      this.presentToast('Nessun altro medico attivo per oggi', 'warning');
+      return;
+    }
+    const inputs = candidates.map((d) => ({
+      name: 'doctor',
+      type: 'radio' as const,
+      label: `${d.name} (${d.study})`,
+      value: d.id,
+    }));
+    const alert = await this.alertCtrl.create({
+      header: 'Riassegna medico',
+      subHeader: patient.full_name,
+      inputs,
+      buttons: [
+        { text: 'Annulla', role: 'cancel' },
+        {
+          text: 'Riassegna',
+          handler: (doctorId: string) => {
+            if (!doctorId) return false;
+            this.patientService
+              .reassignDoctor(patient.id, doctorId)
+              .subscribe({
+                next: () =>
+                  this.presentToast(
+                    `Medico riassegnato per ${patient.full_name}`,
+                    'success',
+                  ),
+                error: (err: any) =>
+                  this.presentToast(
+                    err?.error?.error ||
+                      'Impossibile riassegnare il medico',
+                    'danger',
+                  ),
+              });
+            return true;
+          },
+        },
+      ],
+    });
+    await alert.present();
+  }
+
+  async removeDoctor(id: string) {
+    const patients = await firstValueFrom(this.patientService.patients$);
+    const assigned = patients.filter(
+      (p) =>
+        p.assigned_doctor_id === id &&
+        (p.status === 'in_attesa' || p.status === 'in_visita'),
+    );
+    if (assigned.length === 0) {
+      this.confirmRemoveDoctor(id);
+      return;
+    }
+    const alert = await this.alertCtrl.create({
+      header: 'Rimuovere il medico?',
+      message: `Il medico ha ${assigned.length} pazienti in attesa o in visita. Verrà nascosto solo per oggi; i pazienti restano visibili e potranno essere riassegnati.`,
+      buttons: [
+        { text: 'Annulla', role: 'cancel' },
+        {
+          text: 'Rimuovi',
+          role: 'destructive',
+          handler: () => this.confirmRemoveDoctor(id),
+        },
+      ],
+    });
+    await alert.present();
+  }
+
+  private confirmRemoveDoctor(id: string) {
+    this.doctorService.removeDoctor(id).subscribe({
+      next: () => this.presentToast('Medico rimosso per oggi', 'success'),
+      error: () => this.presentToast('Impossibile rimuovere il medico', 'danger'),
+    });
+  }
+
+  async editDoctorStudy(doc: Doctor) {
+    const studies = [
+      'Studio 1',
+      'Studio 2',
+      'Studio 3',
+      'Studio 4',
+      'Studio 5',
+      'Studio 6',
+      'Palestra',
+    ];
+    const current = String(doc.study ?? '');
+    const inputs = studies.map((s) => ({
+      name: 'study',
+      type: 'radio' as const,
+      label: s,
+      value: s,
+      checked: s === current,
+    }));
+    const alert = await this.alertCtrl.create({
+      header: 'Cambia studio per oggi',
+      subHeader: doc.name,
+      inputs,
+      buttons: [
+        { text: 'Annulla', role: 'cancel' },
+        {
+          text: 'Salva',
+          handler: (value: string) => {
+            if (!value) return false;
+            this.doctorService.updateDoctorStudy(doc.id, value).subscribe({
+              next: () =>
+                this.presentToast(`Studio aggiornato per ${doc.name}`, 'success'),
+              error: () =>
+                this.presentToast('Impossibile cambiare studio', 'danger'),
+            });
+            return true;
+          },
+        },
+      ],
+    });
+    await alert.present();
   }
 
   // ========== Helpers ==========
@@ -419,9 +538,13 @@ export class SegreteriaPage implements OnInit {
 
     const byStatus = (status: Patient['status']) => {
       // Filtro per status
-      let slice = list.filter((p) => p.status === status);
+      let slice = list.filter((p) =>
+        status === 'in_attesa'
+          ? p.status === 'in_attesa' || p.status === 'in_visita'
+          : p.status === status,
+      );
 
-      // applichiamo il filtro "oggi" su in_attesa
+      // applichiamo il filtro "oggi" su in_attesa (e in visita)
       if (status === 'in_attesa') {
         // solo quelli di oggi
         slice = slice.filter((p) => p.appointment_time?.startsWith(todayStr));
@@ -730,7 +853,8 @@ export class SegreteriaPage implements OnInit {
       return;
     }
 
-    let studio: number | string = patient.assigned_study || 'N/A';
+    let studio: number | string =
+      patient.study || patient.assigned_study || 'N/A';
     if (patient.assigned_doctor_id) {
       const doctors = await firstValueFrom(this.doctorService.doctors$);
       const doctor = doctors.find((d) => d.id === patient.assigned_doctor_id);
@@ -984,6 +1108,10 @@ export class SegreteriaPage implements OnInit {
 
   isSmsSent(patientId: string): boolean {
     return this.smsSent.has(patientId);
+  }
+
+  isWhatsappSent(patient: Patient): boolean {
+    return !!patient.whatsapp_sent_at || this.smsSent.has(patient.id);
   }
 
   completeCycle(patient: Patient) {

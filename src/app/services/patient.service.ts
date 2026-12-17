@@ -23,8 +23,16 @@ export interface Patient {
   phone?: string;
   last_visit_date?: string;
   appointment_time: string;
+  appointment_end?: string | null;
+  service?: string | null;
+  study?: string | null;
+  notes?: string | null;
+  sms_optout?: boolean;
+  is_provisional?: boolean;
+  is_reminder?: boolean;
   medistudio_appointment_id?: number | null;
   medistudio_event?: 'annullato' | 'spostato' | null;
+  whatsapp_sent_at?: string | null;
 }
 
 /** Payload minimo della sala d'attesa: nessun dato anagrafico. */
@@ -44,6 +52,8 @@ export interface StudioPatient {
   assigned_doctor_id: string;
   status: Patient['status'];
   appointment_time: string | null;
+  service?: string | null;
+  notes?: string | null;
 }
 
 type PatientDelta = Partial<Patient> & { id: string };
@@ -199,6 +209,23 @@ export class PatientService {
     return this.http.delete<void>(
       `${environment.apiUrl}/patients/${patientId}`,
     );
+  }
+
+  reassignDoctor(
+    patientId: string,
+    doctorId: string,
+  ): Observable<{
+    id: string;
+    assigned_doctor_id: string;
+    assigned_doctor_name: string;
+  }> {
+    return this.http.put<{
+      id: string;
+      assigned_doctor_id: string;
+      assigned_doctor_name: string;
+    }>(`${environment.apiUrl}/patients/${patientId}/doctor`, {
+      doctor_id: doctorId,
+    });
   }
 
   archivePatient(patientId: string): Observable<void> {

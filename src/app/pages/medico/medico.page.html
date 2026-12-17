@@ -59,6 +59,12 @@
                       Appuntamento: {{ currentPatient.appointment_time |
                       date:'HH:mm' }}
                     </h3>
+                    <h3 class="app" *ngIf="currentPatient.service">
+                      Prestazione: {{ currentPatient.service }}
+                    </h3>
+                    <h3 class="app" *ngIf="currentPatient.notes">
+                      Note: {{ currentPatient.notes }}
+                    </h3>
                   </ng-container>
                   <ng-template #noneInVisita>
                     <h2 class="patient-name">Nessun paziente in visita</h2>
@@ -90,6 +96,12 @@
                     <h3 class="app">
                       Appuntamento: {{ nextPatient.appointment_time |
                       date:'HH:mm' }}
+                    </h3>
+                    <h3 class="app" *ngIf="nextPatient.service">
+                      Prestazione: {{ nextPatient.service }}
+                    </h3>
+                    <h3 class="app" *ngIf="nextPatient.notes">
+                      Note: {{ nextPatient.notes }}
                     </h3>
                   </ng-container>
                   <ng-template #noneInAttesa>

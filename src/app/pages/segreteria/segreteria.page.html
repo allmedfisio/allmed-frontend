@@ -105,6 +105,7 @@
                     <ion-row>
                       <ion-col size="9">
                         <h2 class="name">{{ patient.full_name }}</h2>
+                        <ion-badge *ngIf="patient.status === 'in_visita'" color="primary">In visita</ion-badge>
                         <div
                           class="medistudio-event"
                           *ngIf="patient.medistudio_event"
@@ -126,16 +127,27 @@
                           Numero: {{ patient.assigned_number || '—' }}
                         </h2>
                         <h2 class="app">
-                          Orario appuntamento: {{ patient.appointment_time |
-                          date:'HH:mm'}}
+                          Orario appuntamento: {{ patient.appointment_time | date:'HH:mm'}}<ng-container *ngIf="patient.appointment_end"> - {{ patient.appointment_end | date:'HH:mm'}}</ng-container>
                         </h2>
+                        <h2 class="app" *ngIf="patient.service">Prestazione: {{ patient.service }}</h2>
+                        <h2 class="app" *ngIf="patient.study">Studio: {{ patient.study }}</h2>
+                        <h2 class="app" *ngIf="patient.assigned_doctor_name">Medico: {{ patient.assigned_doctor_name }}</h2>
+                        <h2 class="app" *ngIf="patient.notes">Note: {{ patient.notes }}</h2>
                       </ion-col>
                       <ion-col size="3">
                         <ion-button size="small" [disabled]="!patient.assigned_number" (click)="printTicket(patient)">
                           <ion-icon name="print-outline"></ion-icon>
                         </ion-button>
-                        <ion-button size="small" (click)="callPatient(patient)">
+                        <ion-button size="small" *ngIf="patient.status === 'in_attesa'" (click)="callPatient(patient)">
                           <ion-icon name="hand-left-outline"></ion-icon>
+                        </ion-button>
+                        <ion-button
+                          size="small"
+                          color="secondary"
+                          title="Riassegna medico"
+                          (click)="reassignDoctor(patient)"
+                        >
+                          <ion-icon name="swap-horizontal-outline"></ion-icon>
                         </ion-button>
                         <ion-button
                           size="small"
@@ -215,9 +227,12 @@
                             Numero: {{ patient.assigned_number || '—' }}
                           </h2>
                           <h2 class="app">
-                            Orario appuntamento: {{ patient.appointment_time |
-                            date:'HH:mm'}}
+                            Orario appuntamento: {{ patient.appointment_time | date:'HH:mm'}}<ng-container *ngIf="patient.appointment_end"> - {{ patient.appointment_end | date:'HH:mm'}}</ng-container>
                           </h2>
+                          <h2 class="app" *ngIf="patient.service">Prestazione: {{ patient.service }}</h2>
+                          <h2 class="app" *ngIf="patient.study">Studio: {{ patient.study }}</h2>
+                          <h2 class="app" *ngIf="patient.assigned_doctor_name">Medico: {{ patient.assigned_doctor_name }}</h2>
+                          <h2 class="app" *ngIf="patient.notes">Note: {{ patient.notes }}</h2>
                         </ion-col>
                         <ion-col size="3">
                           <ion-button
@@ -286,9 +301,12 @@
                               Numero: {{ patient.assigned_number || '—' }}
                             </h2>
                             <h2 class="app">
-                              Orario appuntamento: {{ patient.appointment_time |
-                              date:'HH:mm'}}
+                              Orario appuntamento: {{ patient.appointment_time | date:'HH:mm'}}<ng-container *ngIf="patient.appointment_end"> - {{ patient.appointment_end | date:'HH:mm'}}</ng-container>
                             </h2>
+                            <h2 class="app" *ngIf="patient.service">Prestazione: {{ patient.service }}</h2>
+                            <h2 class="app" *ngIf="patient.study">Studio: {{ patient.study }}</h2>
+                            <h2 class="app" *ngIf="patient.assigned_doctor_name">Medico: {{ patient.assigned_doctor_name }}</h2>
+                            <h2 class="app" *ngIf="patient.notes">Note: {{ patient.notes }}</h2>
                           </ion-col>
                           <ion-col size="3">
                             <ion-button
@@ -358,17 +376,20 @@
                           Numero: {{ patient.assigned_number || '—' }}
                         </h2>
                         <h2 class="app">
-                          Orario appuntamento: {{ patient.appointment_time |
-                          date:'HH:mm'}}
+                          Orario appuntamento: {{ patient.appointment_time | date:'HH:mm'}}<ng-container *ngIf="patient.appointment_end"> - {{ patient.appointment_end | date:'HH:mm'}}</ng-container>
                         </h2>
+                        <h2 class="app" *ngIf="patient.service">Prestazione: {{ patient.service }}</h2>
+                        <h2 class="app" *ngIf="patient.study">Studio: {{ patient.study }}</h2>
+                        <h2 class="app" *ngIf="patient.assigned_doctor_name">Medico: {{ patient.assigned_doctor_name }}</h2>
+                        <h2 class="app" *ngIf="patient.notes">Note: {{ patient.notes }}</h2>
                       </ion-col>
                       <ion-col size="3">
                         <ion-button
                           size="small"
-                          [style.--background]="isSmsSent(patient.id) ? '#25D366' : 'var(--ion-color-secondary)'"
-                          [style.--color]="isSmsSent(patient.id) ? '#fff' : 'var(--ion-color-primary-contrast)'"
+                          [style.--background]="isWhatsappSent(patient) ? '#25D366' : 'var(--ion-color-secondary)'"
+                          [style.--color]="isWhatsappSent(patient) ? '#fff' : 'var(--ion-color-primary-contrast)'"
                           (click)="sendWhatsAppMessage(patient)"
-                          [disabled]="sendingWhatsApp.has(patient.id)"
+                          [disabled]="sendingWhatsApp.has(patient.id) || isWhatsappSent(patient)"
                         >
                           <ion-spinner *ngIf="sendingWhatsApp.has(patient.id)" name="crescent" style="width:1em;height:1em"></ion-spinner>
                           <ion-icon *ngIf="!sendingWhatsApp.has(patient.id)" name="logo-whatsapp"></ion-icon>
@@ -417,13 +438,25 @@
                   <ion-grid fixed>
                     <ion-row>
                       <ion-col size="9">
-                        <h2 class="name">{{ doc.name }}</h2>
+                        <h2 class="name">
+                          {{ doc.name }}
+                          <ion-badge *ngIf="doc.manual" color="warning">Manuale</ion-badge>
+                        </h2>
+                        <h2 class="study">Studio: {{ doc.study }}</h2>
                         <h2 class="study">
                           Paziente in visita:
                           <strong>{{ doc.last_patient || 'Nessuno' }}</strong>
                         </h2>
                       </ion-col>
                       <ion-col size="3" class="doc-button-col">
+                        <ion-button
+                          size="small"
+                          color="primary"
+                          (click)="editDoctorStudy(doc)"
+                          title="Cambia studio per oggi"
+                        >
+                          <ion-icon name="create-outline"></ion-icon>
+                        </ion-button>
                         <ion-button
                           size="small"
                           color="danger"

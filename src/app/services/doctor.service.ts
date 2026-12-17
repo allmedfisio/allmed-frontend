@@ -12,6 +12,7 @@ export interface Doctor {
   study: number | string;
   last_patient?: string;
   medistudio_doctor_id?: number | null;
+  manual?: boolean;
 }
 
 export interface DoctorList {
@@ -78,10 +79,20 @@ export class DoctorService {
       .pipe(tap(() => this.loadDoctors()));
   }
 
-  //Rimuove un medico
+  // Rimuove un medico (per oggi)
   removeDoctor(doctorId: string): Observable<void> {
     return this.http
       .delete<void>(`${environment.apiUrl}/doctors/${doctorId}`)
+      .pipe(tap(() => this.loadDoctors()));
+  }
+
+  // Cambia lo studio del medico (override per oggi)
+  updateDoctorStudy(doctorId: string, study: string): Observable<{ id: string; study: string }> {
+    return this.http
+      .put<{ id: string; study: string }>(
+        `${environment.apiUrl}/doctors/${doctorId}/study`,
+        { study },
+      )
       .pipe(tap(() => this.loadDoctors()));
   }
 
