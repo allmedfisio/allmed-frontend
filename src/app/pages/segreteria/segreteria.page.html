@@ -105,7 +105,6 @@
                     <ion-row>
                       <ion-col size="9">
                         <h2 class="name">{{ patient.full_name }}</h2>
-                        <ion-badge *ngIf="patient.status === 'in_visita'" color="primary">In visita</ion-badge>
                         <div
                           class="medistudio-event"
                           *ngIf="patient.medistudio_event"

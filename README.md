@@ -95,11 +95,14 @@ Cosa fa ciascuna:
 
 - **Segreteria** — elenco dei pazienti con numero progressivo, creazione e modifica
   (modali `add-patient-modal`, `edit-patient-modal`, `date-filter-modal`), segnalazione
-  arrivo, chiamata, archiviazione, import massivo da Excel.
+  arrivo, chiamata, archiviazione, import massivo da Excel. I pazienti chiamati
+  (`in_visita`) escono subito dalla lista "In attesa" e restano visibili sulle card
+  dei medici e in sala d'attesa.
 - **Medico** — mostra il paziente attualmente in visita e il prossimo in attesa del medico
   selezionato; la chiamata aggiorna lo stato per tutti i client collegati.
-- **Sala d'attesa** — schermo pensato per un monitor: numero, medico e stato dei pazienti
-  in attesa. Il backend non invia nomi né altri dati anagrafici a questa pagina.
+- **Sala d'attesa** — schermo pensato per un monitor: numero e medico in una griglia
+  adattiva che riempie l'area visibile senza scroll verticale anche con molti medici
+  attivi. Il backend non invia nomi né altri dati anagrafici a questa pagina.
 - **Ticket config** — modifica il template del ticket stampato (`ticketTemplates/default`) e
   carica l'immagine promozionale su Firebase Storage.
 - **Follow-up** — pazienti con stato `in_archivio`, con possibilità di eliminarli.

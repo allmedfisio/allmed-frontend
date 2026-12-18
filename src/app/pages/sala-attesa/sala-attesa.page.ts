@@ -1,12 +1,13 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { PatientService } from 'src/app/services/patient.service';
 import { DoctorService } from 'src/app/services/doctor.service';
-import { combineLatest, Subscription } from 'rxjs';
+import { combineLatest, fromEvent, Subscription } from 'rxjs';
 import {
   distinctUntilChanged,
   map,
   pairwise,
   shareReplay,
+  startWith,
 } from 'rxjs/operators';
 import { highlight } from 'src/app/animations';
 
@@ -16,6 +17,26 @@ interface Row {
   doctorName: string;
   patientNumber: number | '-';
   nextPatientNumber: number | '-';
+}
+
+/**
+ * Colonne della griglia sala d'attesa in base al numero di medici e
+ * all'orientamento dello schermo. La griglia riempie l'area visibile:
+ * le card si restringono per evitare lo scroll verticale sul monitor.
+ */
+export function layoutColumns(
+  count: number,
+  width: number,
+  height: number,
+): number {
+  if (count <= 3) return 1;
+  if (count === 4) return 2;
+  const landscape = width >= height * 1.2;
+  if (count <= 6) return landscape ? 3 : 2;
+  if (count <= 9) return 3;
+  if (count <= 12) return 4;
+  const aspect = width / Math.max(height, 1);
+  return Math.max(4, Math.ceil(Math.sqrt(count * aspect)));
 }
 
 @Component({
@@ -82,6 +103,22 @@ export class SalaAttesaPage implements OnInit, OnDestroy {
           };
         }),
     ),
+    shareReplay(1),
+  );
+
+  /** Righe + layout calcolato per riempire lo schermo senza scroll. */
+  view$ = combineLatest([
+    this.rows$,
+    fromEvent(window, 'resize').pipe(
+      startWith(null),
+      map(() => ({ width: window.innerWidth, height: window.innerHeight })),
+    ),
+  ]).pipe(
+    map(([rows, viewport]) => ({
+      rows,
+      columns: layoutColumns(rows.length, viewport.width, viewport.height),
+      compact: rows.length > 9,
+    })),
     shareReplay(1),
   );
 
@@ -197,11 +234,6 @@ export class SalaAttesaPage implements OnInit, OnDestroy {
   }
 
   // Helpers
-
-  trackByStudy(_: number, item: Row) {
-    console.log('item study: ' + item.study);
-    return item.study;
-  }
 
   trackByRow(_: number, item: Row): string {
     return item.id; // ora un key univoco per riga

@@ -546,14 +546,11 @@ export class SegreteriaPage implements OnInit {
     const todayStr = localTodayStr();
 
     const byStatus = (status: Patient['status']) => {
-      // Filtro per status
-      let slice = list.filter((p) =>
-        status === 'in_attesa'
-          ? p.status === 'in_attesa' || p.status === 'in_visita'
-          : p.status === status,
-      );
+      // Filtro per status esatto: i chiamati (in_visita) escono subito da
+      // "In attesa" e restano visibili su card medico e sala d'attesa.
+      let slice = list.filter((p) => p.status === status);
 
-      // applichiamo il filtro "oggi" su in_attesa (e in visita)
+      // applichiamo il filtro "oggi" su in_attesa
       if (status === 'in_attesa') {
         // solo quelli di oggi
         slice = slice.filter((p) => p.appointment_time?.startsWith(todayStr));
