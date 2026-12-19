@@ -127,5 +127,46 @@
       </ion-col>
       <ion-col size="3"></ion-col>
     </ion-row>
+    <ion-row class="data-row">
+      <ion-col size="3"></ion-col>
+      <ion-col size="6" class="data-col">
+        <ion-card class="card-soft agenda-card">
+          <ion-card-header class="agenda-header">
+            <h2 class="section-title">Agenda odierna</h2>
+            <p class="agenda-subtitle" *ngIf="activeDoctorName">
+              {{ activeDoctorName }}
+            </p>
+          </ion-card-header>
+          <ion-card-content>
+            <div class="agenda-empty" *ngIf="!agendaPatients.length">
+              Nessun altro paziente in agenda
+            </div>
+            <div class="agenda-list" *ngIf="agendaPatients.length">
+              <div
+                class="agenda-item"
+                *ngFor="let patient of agendaPatients; trackBy: trackByPatientId"
+              >
+                <span class="agenda-time">
+                  {{ patient.appointment_time | date:'HH:mm' }}
+                </span>
+                <span class="agenda-patient">
+                  <span class="agenda-name">{{ patient.full_name }}</span>
+                  <span class="agenda-service" *ngIf="patient.service">
+                    {{ patient.service }}
+                  </span>
+                </span>
+                <ion-badge
+                  class="agenda-badge"
+                  [color]="patient.status === 'in_attesa' ? 'success' : 'medium'"
+                >
+                  {{ patient.status === 'in_attesa' ? 'In attesa' : 'Prenotato' }}
+                </ion-badge>
+              </div>
+            </div>
+          </ion-card-content>
+        </ion-card>
+      </ion-col>
+      <ion-col size="3"></ion-col>
+    </ion-row>
   </ion-grid>
 </ion-content>

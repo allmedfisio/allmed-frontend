@@ -13,6 +13,8 @@ export interface Doctor {
   last_patient?: string;
   medistudio_doctor_id?: number | null;
   manual?: boolean;
+  shift_start?: string | null;
+  shift_end?: string | null;
 }
 
 export interface DoctorList {

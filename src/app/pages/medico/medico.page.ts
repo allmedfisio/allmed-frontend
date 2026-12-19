@@ -3,8 +3,113 @@ import { ActivatedRoute } from '@angular/router';
 import { AlertController } from '@ionic/angular';
 import { StudioPatient, PatientService } from '../../services/patient.service';
 import { firstValueFrom, Subscription, Observable, combineLatest } from 'rxjs';
-import { DoctorService } from 'src/app/services/doctor.service';
+import { Doctor, DoctorService } from 'src/app/services/doctor.service';
 import { AuthService, UserProfile } from 'src/app/services/auth.service';
+
+/** Minuti trascorsi dalla mezzanotte a Roma (0–1439). */
+function romeMinutesOfDay(now: Date): number {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Rome',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(now);
+  // Alcune versioni ICU a mezzanotte restituiscono "24": normalizza a 0.
+  const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? 0) % 24;
+  const minute = Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
+  return hour * 60 + minute;
+}
+
+function clockMinutes(value: string | null | undefined): number | null {
+  const match = /^(\d{1,2}):(\d{2})/.exec(String(value ?? '').trim());
+  if (!match) return null;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+  return hour * 60 + minute;
+}
+
+/** Vero se il medico è nel proprio turno (senza orari resta visibile). */
+export function isDoctorOnShift(
+  doctor: Pick<Doctor, 'shift_start' | 'shift_end'>,
+  now: Date = new Date(),
+): boolean {
+  const start = clockMinutes(doctor.shift_start);
+  const end = clockMinutes(doctor.shift_end);
+  if (start === null || end === null || start === end) return true;
+  const current = romeMinutesOfDay(now);
+  if (start < end) return current >= start && current < end;
+  return current >= start || current < end;
+}
+
+function normalizeStudy(value: number | string | null | undefined): string {
+  return String(value ?? '')
+    .replace(/^Studio\s*/i, '')
+    .trim();
+}
+
+function byAppointmentTime(a: StudioPatient, b: StudioPatient): number {
+  return (a.appointment_time ?? '').localeCompare(b.appointment_time ?? '');
+}
+
+export interface MedicoView {
+  currentPatient: StudioPatient | null;
+  nextPatient: StudioPatient | null;
+  /** Pazienti odierni ancora da chiamare (prenotati e in attesa). */
+  agendaPatients: StudioPatient[];
+  activeDoctorName: string | null;
+}
+
+/**
+ * Calcola la schermata del medico: paziente in visita, prossimo in attesa e
+ * agenda odierna dei pazienti mancanti, limitata ai medici in turno nello
+ * studio richiesto.
+ */
+export function buildMedicoView(
+  patients: StudioPatient[],
+  doctors: Doctor[],
+  studyId: number | string,
+  now: Date = new Date(),
+): MedicoView {
+  const studyKey = normalizeStudy(studyId);
+  const doctorsInStudy = doctors.filter(
+    (d) => normalizeStudy(d.study) === studyKey,
+  );
+  const hasShiftInfo = doctorsInStudy.some(
+    (d) => d.shift_start || d.shift_end,
+  );
+  const onShiftDoctors = doctorsInStudy.filter((d) =>
+    isDoctorOnShift(d, now),
+  );
+  const visibleDoctors = hasShiftInfo ? onShiftDoctors : doctorsInStudy;
+  const visibleIds = new Set(visibleDoctors.map((d) => d.id));
+
+  const studyList = patients.filter(
+    (p) => p.assigned_doctor_id && visibleIds.has(p.assigned_doctor_id),
+  );
+
+  const currentPatient =
+    studyList.find((p) => p.status === 'in_visita') || null;
+  const waiting = studyList
+    .filter((p) => p.status === 'in_attesa')
+    .sort(byAppointmentTime);
+  const agendaPatients = studyList
+    .filter(
+      (p) => p.status === 'in_attesa' || p.status === 'prenotato',
+    )
+    .sort(byAppointmentTime);
+
+  return {
+    currentPatient,
+    nextPatient: waiting.length ? waiting[0] : null,
+    agendaPatients,
+    activeDoctorName: onShiftDoctors.length
+      ? onShiftDoctors.map((d) => d.name).join(', ')
+      : !hasShiftInfo && doctorsInStudy.length
+        ? doctorsInStudy.map((d) => d.name).join(', ')
+        : null,
+  };
+}
 
 @Component({
   selector: 'app-medico',
@@ -17,6 +122,10 @@ export class MedicoPage implements OnInit, OnDestroy {
   currentPatient: StudioPatient | null = null;
   /** Prossimo paziente in attesa */
   nextPatient: StudioPatient | null = null;
+  /** Agenda odierna dei pazienti ancora da chiamare */
+  agendaPatients: StudioPatient[] = [];
+  /** Medico/i in turno nello studio */
+  activeDoctorName: string | null = null;
   myStudyId!: number;
   private sub?: Subscription;
   userProfile$!: Observable<UserProfile | null>;
@@ -56,34 +165,21 @@ export class MedicoPage implements OnInit, OnDestroy {
     // Join alla stanza corretta (autenticata)
     this.patientService.joinStudio(this.myStudyId);
 
-    // Il backend invia solo i pazienti attivi dello studio richiesto.
+    // Il backend invia l'agenda odierna del medico in turno nello studio.
     this.sub = combineLatest([
       this.patientService.studioPatients$,
       this.doctorService.doctors$,
     ]).subscribe(([patients, doctors]) => {
-      // "Studio 3" (medico) e 3 (route) sono lo stesso studio.
-      const myStudyKey = this.normalizeStudy(this.myStudyId);
-      const doctorsInStudy = doctors.filter(
-        (d) => this.normalizeStudy(d.study) === myStudyKey,
-      );
-      const doctorIds = doctorsInStudy.map((d) => d.id);
-
-      // Filtra pazienti assegnati ai medici di questo studio
-      const studyList = patients.filter(
-        (p) => p.assigned_doctor_id && doctorIds.includes(p.assigned_doctor_id),
-      );
-
-      this.currentPatient =
-        studyList.find((p) => p.status === 'in_visita') || null;
-      const waiting = studyList
-        .filter((p) => p.status === 'in_attesa')
-        .sort((a, b) =>
-          (a.appointment_time ?? '').localeCompare(
-            b.appointment_time ?? '',
-          ),
-        );
-      this.nextPatient = waiting.length ? waiting[0] : null;
+      const view = buildMedicoView(patients, doctors, this.myStudyId);
+      this.currentPatient = view.currentPatient;
+      this.nextPatient = view.nextPatient;
+      this.agendaPatients = view.agendaPatients;
+      this.activeDoctorName = view.activeDoctorName;
     });
+  }
+
+  trackByPatientId(_: number, patient: StudioPatient): string {
+    return patient.id;
   }
 
   private normalizeStudy(value: number | string | null | undefined): string {
@@ -139,7 +235,7 @@ export class MedicoPage implements OnInit, OnDestroy {
         );
       }
       /* 5️⃣ Il subscribe alla lista pazienti continuerà ad aggiornare
-          currentPatient e nextPatient senza ulteriori race-condition */
+          currentPatient, nextPatient e agendaPatients senza race-condition */
     } catch (err) {
       console.error('Errore in callNext:', err);
     }

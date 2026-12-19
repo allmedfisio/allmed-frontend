@@ -44,7 +44,7 @@ export interface SalaPatient {
   appointment_time: string | null;
 }
 
-/** Payload dello studio medico: solo i pazienti attivi di quello studio. */
+/** Payload dello studio medico: agenda odierna del medico in turno. */
 export interface StudioPatient {
   id: string;
   full_name: string;

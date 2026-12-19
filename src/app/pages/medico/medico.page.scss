@@ -32,3 +32,67 @@
   font-weight: 400;
   color: var(--ion-color-secondary);
 }
+
+.agenda-header {
+  padding-bottom: 0;
+  text-align: center;
+}
+
+.agenda-subtitle {
+  margin: 4px 0 0;
+  color: var(--ion-color-medium);
+  font-size: 0.95rem;
+}
+
+.agenda-empty {
+  color: var(--ion-color-medium);
+  text-align: center;
+  padding: 8px 0;
+}
+
+.agenda-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.agenda-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  text-align: left;
+}
+
+.agenda-item:last-child {
+  border-bottom: none;
+}
+
+.agenda-time {
+  min-width: 52px;
+  font-weight: 600;
+  color: var(--ion-color-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.agenda-patient {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.agenda-name {
+  color: #1f2937;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.agenda-service {
+  color: var(--ion-color-medium);
+  font-size: 0.85rem;
+}
+
+.agenda-badge {
+  flex-shrink: 0;
+}
