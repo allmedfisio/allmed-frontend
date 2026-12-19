@@ -15,6 +15,7 @@ export interface Doctor {
   manual?: boolean;
   shift_start?: string | null;
   shift_end?: string | null;
+  arrived?: boolean;
 }
 
 export interface DoctorList {
@@ -85,6 +86,13 @@ export class DoctorService {
   removeDoctor(doctorId: string): Observable<void> {
     return this.http
       .delete<void>(`${environment.apiUrl}/doctors/${doctorId}`)
+      .pipe(tap(() => this.loadDoctors()));
+  }
+
+  // Segna il medico arrivato in studio (visibile in sala d'attesa per oggi)
+  markDoctorArrived(doctorId: string): Observable<void> {
+    return this.http
+      .put<void>(`${environment.apiUrl}/doctors/${doctorId}/arrived`, {})
       .pipe(tap(() => this.loadDoctors()));
   }
 

@@ -54,6 +54,9 @@ export class SalaAttesaPage implements OnInit, OnDestroy {
   ]).pipe(
     map(([doctors, patients]) =>
       doctors
+        // In sala d'attesa compaiono solo i medici segnati arrivati dalla
+        // segreteria; gli altri restano visibili solo nella lista medici.
+        .filter((d) => d.arrived === true)
         .sort((a, b) => {
           const aIsNum = typeof a.study === 'number';
           const bIsNum = typeof b.study === 'number';
@@ -157,7 +160,7 @@ export class SalaAttesaPage implements OnInit, OnDestroy {
                 );
                 return {
                   doctorId: p.assigned_doctor_id,
-                  study: doctor?.study,
+                  study: doctor?.arrived ? doctor.study : undefined,
                   id: p.id,
                 };
               })

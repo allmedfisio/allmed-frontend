@@ -488,6 +488,18 @@ export class SegreteriaPage implements OnInit {
     });
   }
 
+  async markDoctorArrived(doc: Doctor) {
+    this.doctorService.markDoctorArrived(doc.id).subscribe({
+      next: () =>
+        this.presentToast(
+          `${doc.name} è arrivato: visibile in sala d'attesa`,
+          'success',
+        ),
+      error: () =>
+        this.presentToast('Impossibile segnare il medico arrivato', 'danger'),
+    });
+  }
+
   async editDoctorStudy(doc: Doctor) {
     const studies = [
       'Studio 1',

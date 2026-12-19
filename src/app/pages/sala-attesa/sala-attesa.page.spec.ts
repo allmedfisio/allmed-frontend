@@ -3,15 +3,22 @@ import { IonicModule } from '@ionic/angular';
 import { FormsModule } from '@angular/forms';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { RouterTestingModule } from '@angular/router/testing';
+import { BehaviorSubject, firstValueFrom } from 'rxjs';
 
 import { SalaAttesaPage, layoutColumns } from './sala-attesa.page';
-import { realtimeStubProvider } from 'src/app/testing/test-stubs';
+import { Doctor, DoctorService } from 'src/app/services/doctor.service';
+import { SalaPatient, PatientService } from 'src/app/services/patient.service';
 
 describe('SalaAttesaPage', () => {
   let component: SalaAttesaPage;
   let fixture: ComponentFixture<SalaAttesaPage>;
+  let doctors$: BehaviorSubject<Doctor[]>;
+  let salaPatients$: BehaviorSubject<SalaPatient[]>;
 
   beforeEach(async () => {
+    doctors$ = new BehaviorSubject<Doctor[]>([]);
+    salaPatients$ = new BehaviorSubject<SalaPatient[]>([]);
+
     await TestBed.configureTestingModule({
       declarations: [SalaAttesaPage],
       imports: [
@@ -20,7 +27,13 @@ describe('SalaAttesaPage', () => {
         HttpClientTestingModule,
         RouterTestingModule,
       ],
-      providers: [realtimeStubProvider],
+      providers: [
+        { provide: DoctorService, useValue: { doctors$ } },
+        {
+          provide: PatientService,
+          useValue: { salaPatients$, joinSala: () => {} },
+        },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(SalaAttesaPage);
@@ -46,5 +59,27 @@ describe('SalaAttesaPage', () => {
     expect(layoutColumns(6, portrait.width, portrait.height)).toBe(2);
     expect(layoutColumns(7, landscape.width, landscape.height)).toBe(3);
     expect(layoutColumns(10, landscape.width, landscape.height)).toBe(4);
+  });
+
+  it("mostra in sala d'attesa solo i medici segnati arrivati", async () => {
+    doctors$.next([
+      {
+        id: 'doc-arrivato',
+        name: 'Dott. Arrivato',
+        study: 'Studio 2',
+        arrived: true,
+      },
+      {
+        id: 'doc-assente',
+        name: 'Dott.ssa Assente',
+        study: 'Studio 2',
+        arrived: false,
+      },
+    ]);
+
+    const rows = await firstValueFrom(component.rows$);
+    expect(rows.length).toBe(1);
+    expect(rows[0].doctorName).toBe('Dott. Arrivato');
+    expect(rows[0].study).toBe('Studio 2');
   });
 });
