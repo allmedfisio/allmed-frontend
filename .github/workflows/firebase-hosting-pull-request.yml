@@ -19,10 +19,12 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Use Node.js 20
-        uses: actions/setup-node@v3
+      - name: Use Node.js 22
+        uses: actions/setup-node@v4
         with:
-          node-version: 20 # o la versione del tuo progetto
+          # firebase-tools (usato dall'action) richiede Node >= 22
+          node-version: 22
+          cache: npm
 
       - name: Install dependencies
         run: npm ci
@@ -36,3 +38,5 @@ jobs:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ALLMED_MANAGER_FRONTEND }}
           projectId: allmed-manager-frontend
+          # Fissa la CLI come quella locale: "latest" può richiedere Node più recente
+          firebaseToolsVersion: 14.1.0

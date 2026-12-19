@@ -32,7 +32,7 @@ Parla con il backend tramite REST e Socket.IO.
 | Angular | 19 (NgModule, lazy loading per pagina) |
 | Ionic | 8 |
 | TypeScript | 5.6 |
-| Node.js | 20 (la stessa versione usata da GitHub Actions) |
+| Node.js | 22 (la stessa versione usata da GitHub Actions; richiesta da `firebase-tools` ≥ 16 usato dal deploy) |
 | Realtime | `socket.io-client` 4 |
 | Grafici | `chart.js` + `ng2-charts` |
 | Editor testo | `ngx-quill` |
@@ -43,7 +43,7 @@ Parla con il backend tramite REST e Socket.IO.
 
 ## Avvio in locale
 
-Serve il backend in esecuzione (vedi il suo README) e Node 20.
+Serve il backend in esecuzione (vedi il suo README) e Node 20+ (il deploy GitHub usa Node 22).
 
 ```bash
 npm ci
@@ -155,7 +155,7 @@ supera **5 MB** o se un componente supera **8 KB** di stili: sono i budget in `a
 > **Nota npm 11**: con npm 11 (per esempio Node 24 in locale) il comando
 > `npm run build -- --configuration production` non passa il flag a `ng` — npm lo
 > interpreta come propria configurazione e la build parte in modalità sviluppo. In quel
-> caso usa `npx ng build --configuration production`. Sui runner GitHub (Node 20, npm 10)
+> caso usa `npx ng build --configuration production`. Sui runner GitHub (Node 22, npm 10)
 > il comando del workflow funziona ed è quello che pubblica davvero.
 
 ## Deploy
@@ -173,8 +173,11 @@ Dettagli:
 - Progetto Firebase: **`allmed-manager-frontend`** (`.firebaserc`, `firebase.json`).
 - Cartella pubblicata: `www/`, con rewrite SPA `** → /index.html`.
 - Secret usato dal workflow: `FIREBASE_SERVICE_ACCOUNT_ALLMED_MANAGER_FRONTEND`.
-- Node 20 e `npm ci`: se il `package-lock.json` non è allineato a `package.json`, il workflow
-  fallisce subito.
+- Node 22 e `npm ci`: se il `package-lock.json` non è allineato a `package.json`, il workflow
+  fallisce subito. Node ≥ 22 è richiesto da `firebase-tools` 16 (l'action
+  `FirebaseExtended/action-hosting-deploy@v0` senza `firebaseToolsVersion` usa `latest`):
+  con Node 20 il deploy falliva con `Firebase CLI v16 is incompatible with Node.js v20`.
+  I workflow fissano `firebaseToolsVersion: 14.1.0`, come la CLI locale.
 - `keep-warm-redirect`: non riguarda l'app. Il servizio su Render che reindirizza i vecchi link
   `/r/...` verso la Funnel va in sleep dopo ~15 minuti di inattività (primo click ~90 s), quindi
   viene pingato ogni 10 minuti. GitHub sospende i workflow schedulati dopo 60 giorni senza
