@@ -76,10 +76,41 @@ describe('SalaAttesaPage', () => {
         arrived: false,
       },
     ]);
+    salaPatients$.next([
+      {
+        id: 'p-1',
+        assigned_number: 1352,
+        assigned_doctor_id: 'doc-arrivato',
+        status: 'in_visita',
+        appointment_time: '2026-12-19T10:00:00',
+      },
+    ]);
 
     const rows = await firstValueFrom(component.rows$);
     expect(rows.length).toBe(1);
     expect(rows[0].doctorName).toBe('Dott. Arrivato');
     expect(rows[0].study).toBe('Studio 2');
+    expect(rows[0].studyLabel).toBe('Studio');
+    expect(rows[0].studyNumber).toBe('2');
+    expect(rows[0].patientNumber).toBe(1352);
+    expect(rows[0].numberDigits).toBe(4);
+  });
+
+  it("senza medici arrivati non mostra card né messaggi", async () => {
+    doctors$.next([
+      {
+        id: 'doc-assente',
+        name: 'Dott.ssa Assente',
+        study: 'Studio 2',
+        arrived: false,
+      },
+    ]);
+
+    const rows = await firstValueFrom(component.rows$);
+    expect(rows.length).toBe(0);
+
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.doctor-card').length).toBe(0);
+    expect(fixture.nativeElement.textContent).not.toContain('Nessun medico');
   });
 });

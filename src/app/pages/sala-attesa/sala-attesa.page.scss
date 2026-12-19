@@ -10,7 +10,7 @@
 }
 
 /* Griglia che riempie tutto lo schermo: nessuno scroll verticale.
-   Le colonne sono calcolate in base al numero di medici attivi. */
+   Le colonne sono calcolate in base al numero di medici arrivati. */
 .sala-grid {
   display: grid;
   grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
@@ -37,39 +37,63 @@
   min-width: 0;
   overflow: hidden;
   display: flex;
-  align-items: center;
-  border-radius: clamp(10px, 1.4vmin, 20px);
-  box-shadow: 0 clamp(2px, 0.4vmin, 6px) clamp(6px, 1.2vmin, 16px)
-    rgba(0, 0, 0, 0.08);
+  align-items: stretch;
+  border-radius: clamp(10px, 1.4vmin, 22px);
+  box-shadow: 0 clamp(2px, 0.4vmin, 6px) clamp(8px, 1.4vmin, 20px)
+    rgba(10, 61, 102, 0.16);
   container-type: size;
 }
 
 .card-body {
   flex: 1;
   min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: clamp(8px, 4cqw, 36px);
-  padding: clamp(10px, 6cqh, 40px) clamp(12px, 5cqw, 44px);
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  padding: 0;
+  margin: 0;
   box-sizing: border-box;
 }
 
+/* Fascia sinistra blu notte: nome e studio */
 .doctor-info {
-  flex: 1 1 auto;
+  position: relative;
+  overflow: hidden;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: clamp(2px, 1.5cqh, 12px);
+  justify-content: center;
+  gap: clamp(6px, 2.6cqh, 24px);
+  padding: clamp(10px, 5.5cqh, 48px) clamp(12px, 5cqw, 52px);
+  background: linear-gradient(140deg, #0a3d66 0%, #0d4e7d 55%, #12659f 100%);
+  color: #fff;
+}
+
+.doctor-info::after {
+  content: "";
+  position: absolute;
+  width: 48cqh;
+  height: 48cqh;
+  border-radius: 50%;
+  right: -18cqh;
+  bottom: -22cqh;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(64, 168, 224, 0.42),
+    rgba(64, 168, 224, 0) 70%
+  );
 }
 
 .doctor-name {
+  position: relative;
+  z-index: 1;
   margin: 0;
-  color: var(--ion-color-primary);
+  color: #fff;
   font-weight: 700;
-  line-height: 1.15;
-  font-size: 1.6rem;
-  font-size: clamp(0.95rem, 8.5cqh, 3.4rem);
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  font-size: clamp(1.1rem, 10.5cqh, 3.7rem);
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -78,49 +102,113 @@
 }
 
 .doctor-study {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+  max-width: 100%;
   margin: 0;
-  color: var(--ion-color-secondary);
-  font-weight: 500;
-  line-height: 1.2;
-  font-size: 1.2rem;
-  font-size: clamp(0.8rem, 5cqh, 2.2rem);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.38em 0.85em 0.38em 0.7em;
+  border-radius: 999px;
+  background: #f2f9ff;
+  border: 2px solid #bfe3f7;
+  color: #0a3d66;
+  font-weight: 600;
+  line-height: 1;
+  font-size: clamp(0.8rem, 6.2cqh, 2.1rem);
   white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(3, 27, 47, 0.28);
+}
+
+.doctor-study ion-icon {
+  flex: 0 0 auto;
+  font-size: 1.05em;
+  color: #1f7fb8;
+}
+
+.study-word {
+  min-width: 0;
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.study-number {
+  font-size: 1.5em;
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+  margin-left: 0.08em;
+}
+
+.doctor-study.plain .study-word {
+  font-size: 1.1em;
+  font-weight: 700;
+}
+
+/* Fascia destra: numero del paziente in visita */
 .number-wrap {
-  flex: 0 0 auto;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: clamp(4px, 1.8cqh, 16px);
+  padding: clamp(8px, 4cqw, 40px);
+  background: radial-gradient(
+    circle at 75% 20%,
+    #e8f4fd 0%,
+    #f9fcff 55%,
+    #edf5fb 100%
+  );
   line-height: 1;
 }
 
 .number-label {
-  color: var(--ion-color-medium);
+  margin: 0;
+  color: #2a80b5;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 0.7rem;
-  font-size: clamp(0.55rem, 2.6cqh, 1rem);
-  margin-bottom: clamp(2px, 1cqh, 8px);
+  letter-spacing: 0.13em;
+  font-weight: 700;
+  font-size: clamp(0.55rem, 3.4cqh, 1rem);
 }
 
 .big-number {
   margin: 0;
-  color: var(--ion-color-primary);
+  width: clamp(3.4rem, 34cqh, 12rem);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #55b6ea, #2b8cc9);
+  color: #fff;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  font-size: 3rem;
-  font-size: clamp(2rem, 24cqh, 9rem);
+  font-size: clamp(2rem, 21cqh, 7.5rem);
+  box-shadow:
+    0 8px 20px rgba(64, 168, 224, 0.36),
+    inset 0 2px 0 rgba(255, 255, 255, 0.35);
 }
 
-.empty-state {
-  grid-column: 1 / -1;
-  align-self: center;
-  text-align: center;
-  color: var(--ion-color-medium);
-  font-size: clamp(1.2rem, 3vmin, 2.4rem);
+/* Numeri lunghi (il progressivo è globale): riduce il font per restare nel cerchio. */
+.big-number.digits-3 {
+  font-size: clamp(1.6rem, 14cqh, 5rem);
+}
+
+.big-number.digits-4 {
+  font-size: clamp(1.3rem, 11cqh, 4rem);
+}
+
+.big-number.digits-long {
+  font-size: clamp(1rem, 8.5cqh, 3rem);
+}
+
+.big-number.empty {
+  background: #fff;
+  border: 2px dashed #b6d7ea;
+  color: #7ea9c2;
+  box-shadow: none;
 }

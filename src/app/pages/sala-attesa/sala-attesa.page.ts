@@ -13,10 +13,24 @@ import { highlight } from 'src/app/animations';
 
 interface Row {
   study: number | string;
+  studyLabel: string;
+  studyNumber: string | null;
   id: string;
   doctorName: string;
   patientNumber: number | '-';
-  nextPatientNumber: number | '-';
+  numberDigits: number;
+}
+
+/** "Studio 2" -> { label: "Studio", number: "2" }; "Palestra" -> { label: "Palestra", number: null }. */
+function parseStudy(value: number | string): {
+  label: string;
+  number: string | null;
+} {
+  const text = String(value ?? '').trim();
+  const studio = /^studio\s+(.+)$/i.exec(text);
+  if (studio) return { label: 'Studio', number: studio[1] };
+  if (/^\d+$/.test(text)) return { label: 'Studio', number: text };
+  return { label: text || 'N/A', number: null };
 }
 
 /**
@@ -81,28 +95,17 @@ export class SalaAttesaPage implements OnInit, OnDestroy {
           const curr = patients.find(
             (p) => p.assigned_doctor_id === doc.id && p.status === 'in_visita',
           );
-
-          // lista di attesa per questo medico
-          const waiting = patients
-            .filter(
-              (p) =>
-                p.assigned_doctor_id === doc.id && p.status === 'in_attesa',
-            )
-            // ordino per appointment_time
-            .sort((a, b) =>
-              (a.appointment_time ?? '').localeCompare(
-                b.appointment_time ?? '',
-              ),
-            );
-
-          const next = waiting[0]; // primo in coda o undefined
-
+          const patientNumber = curr?.assigned_number ?? '-';
+          const { label, number } = parseStudy(doc.study);
           return {
             study: doc.study,
+            studyLabel: label,
+            studyNumber: number,
             id: doc.id,
             doctorName: doc.name,
-            patientNumber: curr?.assigned_number ?? '-',
-            nextPatientNumber: next?.assigned_number ?? '-',
+            patientNumber,
+            numberDigits:
+              patientNumber === '-' ? 0 : String(patientNumber).length,
           };
         }),
     ),

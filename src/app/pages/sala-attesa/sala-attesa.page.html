@@ -38,22 +38,28 @@
         <div class="card-body">
           <div class="doctor-info">
             <h2 class="doctor-name">{{ row.doctorName }}</h2>
-            <ng-container *ngIf="isNumber(row.study); else plainLabel">
-              <h3 class="doctor-study">Studio {{ row.study }}</h3>
-            </ng-container>
-            <ng-template #plainLabel>
-              <h3 class="doctor-study">{{ row.study }}</h3>
-            </ng-template>
+            <h3 class="doctor-study" [class.plain]="!row.studyNumber">
+              <ion-icon name="location-outline" aria-hidden="true"></ion-icon>
+              <span class="study-word">{{ row.studyLabel }}</span>
+              <span class="study-number" *ngIf="row.studyNumber">{{
+                row.studyNumber
+              }}</span>
+            </h3>
           </div>
           <div class="number-wrap">
-            <span class="number-label">Numero</span>
-            <h2 class="big-number">{{ row.patientNumber || '-' }}</h2>
+            <span class="number-label">In visita</span>
+            <h2
+              class="big-number"
+              [class.empty]="row.patientNumber === '-'"
+              [class.digits-3]="row.numberDigits === 3"
+              [class.digits-4]="row.numberDigits === 4"
+              [class.digits-long]="row.numberDigits > 4"
+            >
+              {{ row.patientNumber || '-' }}
+            </h2>
           </div>
         </div>
       </ion-card>
-      <div class="empty-state" *ngIf="view.rows.length === 0">
-        Nessun medico in sala d'attesa
-      </div>
     </div>
   </ng-container>
 </ion-content>

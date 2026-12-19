@@ -456,7 +456,7 @@
                         <h2 class="name">
                           {{ doc.name }}
                           <ion-badge *ngIf="doc.manual" color="warning">Manuale</ion-badge>
-                          <ion-badge *ngIf="doc.arrived" color="success">In sala d'attesa</ion-badge>
+                          <ion-badge *ngIf="doc.arrived" color="success">In studio</ion-badge>
                         </h2>
                         <h2 class="study">Studio: {{ doc.study }}</h2>
                         <h2 class="study">
@@ -470,7 +470,7 @@
                           size="small"
                           color="success"
                           (click)="markDoctorArrived(doc)"
-                          title="Segna arrivato in sala d'attesa"
+                          title="Segna arrivato in studio"
                         >
                           <ion-icon name="person-add-outline"></ion-icon>
                         </ion-button>

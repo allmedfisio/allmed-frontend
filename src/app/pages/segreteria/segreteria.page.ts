@@ -492,7 +492,7 @@ export class SegreteriaPage implements OnInit {
     this.doctorService.markDoctorArrived(doc.id).subscribe({
       next: () =>
         this.presentToast(
-          `${doc.name} è arrivato: visibile in sala d'attesa`,
+          `${doc.name} è arrivato in studio`,
           'success',
         ),
       error: () =>
