@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { IonicModule } from '@ionic/angular';
 import { FormsModule } from '@angular/forms';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
@@ -28,6 +29,7 @@ describe('SalaAttesaPage', () => {
         RouterTestingModule,
       ],
       providers: [
+        provideNoopAnimations(),
         { provide: DoctorService, useValue: { doctors$ } },
         {
           provide: PatientService,
@@ -53,12 +55,45 @@ describe('SalaAttesaPage', () => {
     const landscape = { width: 1920, height: 1080 };
     const portrait = { width: 1080, height: 1920 };
     expect(layoutColumns(0, landscape.width, landscape.height)).toBe(1);
-    expect(layoutColumns(3, landscape.width, landscape.height)).toBe(1);
+    expect(layoutColumns(3, landscape.width, landscape.height)).toBe(3);
+    expect(layoutColumns(3, portrait.width, portrait.height)).toBe(1);
     expect(layoutColumns(4, landscape.width, landscape.height)).toBe(2);
+    expect(layoutColumns(4, portrait.width, portrait.height)).toBe(2);
     expect(layoutColumns(6, landscape.width, landscape.height)).toBe(3);
     expect(layoutColumns(6, portrait.width, portrait.height)).toBe(2);
-    expect(layoutColumns(7, landscape.width, landscape.height)).toBe(3);
+    expect(layoutColumns(7, landscape.width, landscape.height)).toBe(4);
     expect(layoutColumns(10, landscape.width, landscape.height)).toBe(4);
+    expect(layoutColumns(10, portrait.width, portrait.height)).toBe(3);
+  });
+
+  it('mostra nome, Studio e numero nella scheda', () => {
+    doctors$.next([
+      {
+        id: 'doc-1',
+        name: 'Dott.ssa Boglione Arianna',
+        study: 'Studio 2',
+        arrived: true,
+      },
+    ]);
+    salaPatients$.next([
+      {
+        id: 'p-1',
+        assigned_number: 1352,
+        assigned_doctor_id: 'doc-1',
+        status: 'in_visita',
+        appointment_time: '2026-12-19T10:00:00',
+      },
+    ]);
+
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelectorAll('.doctor-card').length).toBe(1);
+    expect(el.querySelector('.name')?.textContent).toContain(
+      'Boglione Arianna',
+    );
+    expect(el.querySelector('.study-label')?.textContent).toBe('Studio');
+    expect(el.querySelector('.study-num')?.textContent?.trim()).toBe('2');
+    expect(el.querySelector('.num-val')?.textContent?.trim()).toBe('1352');
   });
 
   it("mostra in sala d'attesa solo i medici segnati arrivati", async () => {
