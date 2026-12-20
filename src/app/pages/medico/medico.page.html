@@ -11,7 +11,7 @@
       </ion-button>
     </ion-buttons>
 
-    <ion-title>Studio {{ myStudyId }}</ion-title>
+    <ion-title>{{ studyTitle }}</ion-title>
     <ion-buttons slot="end" style="visibility: hidden">
       <ion-chip id="user-avatar-button" color="light">
         <ion-avatar>
@@ -38,135 +38,138 @@
 </ion-header>
 
 <ion-content class="ion-padding medico-content">
-  <ion-grid>
-    <ion-row class="data-row">
-      <ion-col size="3"></ion-col>
-      <ion-col size="6" class="data-col">
+  <div class="medico-layout">
+    <!-- Colonna sinistra: paziente in visita e prossimo in attesa -->
+    <div class="medico-main">
+      <ng-container *ngIf="activeDoctorName; else noDoctor">
         <ion-card class="card-soft">
-          <ion-grid>
-            <ion-row>
-              <ion-col>
-                <h2 class="section-title">Paziente in visita</h2>
-              </ion-col>
-            </ion-row>
-            <ion-card-content>
-              <ion-row>
-                <ion-col>
-                  <!-- se c'è un currentPatient -->
-                  <ng-container *ngIf="currentPatient; else noneInVisita">
-                    <h2 class="patient-name">{{ currentPatient.full_name }}</h2>
-                    <h3 class="app">
-                      Appuntamento: {{ currentPatient.appointment_time |
-                      date:'HH:mm' }}
-                    </h3>
-                    <h3 class="app" *ngIf="currentPatient.service">
-                      Prestazione: {{ currentPatient.service }}
-                    </h3>
-                    <h3 class="app" *ngIf="currentPatient.notes">
-                      Note: {{ currentPatient.notes }}
-                    </h3>
-                  </ng-container>
-                  <ng-template #noneInVisita>
-                    <h2 class="patient-name">Nessun paziente in visita</h2>
-                  </ng-template>
-                </ion-col>
-              </ion-row>
-            </ion-card-content>
-          </ion-grid>
-        </ion-card>
-      </ion-col>
-      <ion-col size="2"></ion-col>
-    </ion-row>
-    <ion-row class="data-row">
-      <ion-col size="3"></ion-col>
-      <ion-col size="6" class="data-col">
-        <ion-card class="card-soft">
-          <ion-grid>
-            <ion-row>
-              <ion-col>
-                <h2 class="section-title">Prossimo in attesa</h2>
-              </ion-col>
-            </ion-row>
-            <ion-card-content>
-              <ion-row>
-                <ion-col>
-                  <!-- se c'è un nextPatient -->
-                  <ng-container *ngIf="nextPatient; else noneInAttesa">
-                    <h2 class="patient-name">{{ nextPatient.full_name }}</h2>
-                    <h3 class="app">
-                      Appuntamento: {{ nextPatient.appointment_time |
-                      date:'HH:mm' }}
-                    </h3>
-                    <h3 class="app" *ngIf="nextPatient.service">
-                      Prestazione: {{ nextPatient.service }}
-                    </h3>
-                    <h3 class="app" *ngIf="nextPatient.notes">
-                      Note: {{ nextPatient.notes }}
-                    </h3>
-                  </ng-container>
-                  <ng-template #noneInAttesa>
-                    <h2 class="patient-name">Non ci sono pazienti in attesa</h2>
-                  </ng-template>
-                </ion-col>
-              </ion-row>
-              <ion-row>
-                <ion-col size="3"></ion-col>
-                <ion-col size="6">
-                  <ion-button
-                    *ngIf="nextPatient"
-                    expand="block"
-                    (click)="callNext()"
-                    >Chiama prossimo</ion-button
-                  >
-                </ion-col>
-                <ion-col size="3"></ion-col>
-              </ion-row>
-            </ion-card-content>
-          </ion-grid>
-        </ion-card>
-      </ion-col>
-      <ion-col size="3"></ion-col>
-    </ion-row>
-    <ion-row class="data-row">
-      <ion-col size="3"></ion-col>
-      <ion-col size="6" class="data-col">
-        <ion-card class="card-soft agenda-card">
-          <ion-card-header class="agenda-header">
-            <h2 class="section-title">Agenda odierna</h2>
-            <p class="agenda-subtitle" *ngIf="activeDoctorName">
-              {{ activeDoctorName }}
-            </p>
+          <ion-card-header class="card-header">
+            <h2 class="section-title">Paziente in visita</h2>
           </ion-card-header>
           <ion-card-content>
-            <div class="agenda-empty" *ngIf="!agendaPatients.length">
-              Nessun altro paziente in agenda
-            </div>
-            <div class="agenda-list" *ngIf="agendaPatients.length">
-              <div
-                class="agenda-item"
-                *ngFor="let patient of agendaPatients; trackBy: trackByPatientId"
-              >
-                <span class="agenda-time">
-                  {{ patient.appointment_time | date:'HH:mm' }}
-                </span>
-                <span class="agenda-patient">
-                  <span class="agenda-name">{{ patient.full_name }}</span>
-                  <span class="agenda-service" *ngIf="patient.service">
-                    {{ patient.service }}
-                  </span>
-                </span>
-                <ion-badge
-                  class="agenda-badge"
-                  [color]="patient.status === 'in_attesa' ? 'success' : 'medium'"
-                >
-                  {{ patient.status === 'in_attesa' ? 'In attesa' : 'Prenotato' }}
-                </ion-badge>
-              </div>
-            </div>
+            <ng-container *ngIf="currentPatient; else noneInVisita">
+              <h2 class="patient-name">{{ currentPatient.full_name }}</h2>
+              <h3 class="app">
+                Appuntamento: {{ currentPatient.appointment_time | date:'HH:mm' }}
+              </h3>
+              <h3 class="app" *ngIf="currentPatient.service">
+                Prestazione: {{ currentPatient.service }}
+              </h3>
+              <h3 class="app" *ngIf="currentPatient.notes">
+                Note: {{ currentPatient.notes }}
+              </h3>
+            </ng-container>
+            <ng-template #noneInVisita>
+              <h2 class="patient-name">Nessun paziente in visita</h2>
+            </ng-template>
           </ion-card-content>
         </ion-card>
-      </ion-col>
-      <ion-col size="3"></ion-col>
-    </ion-row>
-  </ion-grid>
+
+        <ion-card class="card-soft">
+          <ion-card-header class="card-header">
+            <h2 class="section-title">Prossimo in attesa</h2>
+          </ion-card-header>
+          <ion-card-content>
+            <ng-container *ngIf="nextPatient; else noneInAttesa">
+              <h2 class="patient-name">{{ nextPatient.full_name }}</h2>
+              <h3 class="app">
+                Appuntamento: {{ nextPatient.appointment_time | date:'HH:mm' }}
+              </h3>
+              <h3 class="app" *ngIf="nextPatient.service">
+                Prestazione: {{ nextPatient.service }}
+              </h3>
+              <h3 class="app" *ngIf="nextPatient.notes">
+                Note: {{ nextPatient.notes }}
+              </h3>
+            </ng-container>
+            <ng-template #noneInAttesa>
+              <h2 class="patient-name">Non ci sono pazienti in attesa</h2>
+            </ng-template>
+
+            <ion-button
+              *ngIf="nextPatient"
+              expand="block"
+              class="call-button"
+              [disabled]="calling"
+              (click)="callNext()"
+            >
+              {{ calling ? 'Chiamata…' : 'Chiama prossimo' }}
+            </ion-button>
+          </ion-card-content>
+        </ion-card>
+      </ng-container>
+
+      <ng-template #noDoctor>
+        <ion-card class="card-soft">
+          <ion-card-content class="empty-studio">
+            <ion-icon
+              name="person-add-outline"
+              class="empty-icon"
+              aria-hidden="true"
+            ></ion-icon>
+            <h2 class="section-title">
+              Nessun medico arrivato in {{ studyTitle }}
+            </h2>
+            <p class="empty-text">
+              La segreteria deve segnare il medico come arrivato in studio per
+              vedere la sua agenda e chiamare i pazienti.
+            </p>
+            <ion-button fill="outline" (click)="selectStudy()">
+              Cambia studio
+            </ion-button>
+          </ion-card-content>
+        </ion-card>
+      </ng-template>
+    </div>
+
+    <!-- Colonna destra: agenda odierna del medico arrivato -->
+    <aside class="medico-agenda">
+      <ion-card class="card-soft agenda-card">
+        <ion-card-header class="agenda-header">
+          <h2 class="section-title">Agenda odierna</h2>
+          <p class="agenda-subtitle" *ngIf="activeDoctorName">
+            {{ activeDoctorName }} · {{ studyTitle }}
+          </p>
+        </ion-card-header>
+        <ion-card-content>
+          <div class="agenda-empty" *ngIf="!activeDoctorName">
+            Nessun medico arrivato in studio
+          </div>
+          <div
+            class="agenda-empty"
+            *ngIf="activeDoctorName && !agendaPatients.length"
+          >
+            Nessun altro paziente in agenda
+          </div>
+          <div class="agenda-list" *ngIf="agendaPatients.length">
+            <div
+              class="agenda-item"
+              *ngFor="let patient of agendaPatients; trackBy: trackByPatientId"
+            >
+              <span class="agenda-time">
+                {{ patient.appointment_time | date:'HH:mm' }}
+              </span>
+              <span class="agenda-patient">
+                <span class="agenda-name">{{ patient.full_name }}</span>
+                <span class="agenda-service" *ngIf="patient.service">
+                  {{ patient.service }}
+                </span>
+              </span>
+              <ion-badge
+                class="agenda-badge"
+                [color]="patient.status === 'in_attesa' ? 'success' : 'medium'"
+              >
+                {{ patient.status === 'in_attesa' ? 'In attesa' : 'Prenotato' }}
+              </ion-badge>
+            </div>
+          </div>
+          <div class="agenda-footer" *ngIf="activeDoctorName">
+            <ion-button size="small" fill="clear" (click)="selectStudy()">
+              Cambia studio
+            </ion-button>
+          </div>
+        </ion-card-content>
+      </ion-card>
+    </aside>
+  </div>
 </ion-content>

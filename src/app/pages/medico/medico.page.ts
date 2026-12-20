@@ -1,46 +1,10 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { AlertController } from '@ionic/angular';
+import { AlertController, ToastController } from '@ionic/angular';
 import { StudioPatient, PatientService } from '../../services/patient.service';
 import { firstValueFrom, Subscription, Observable, combineLatest } from 'rxjs';
 import { Doctor, DoctorService } from 'src/app/services/doctor.service';
 import { AuthService, UserProfile } from 'src/app/services/auth.service';
-
-/** Minuti trascorsi dalla mezzanotte a Roma (0–1439). */
-function romeMinutesOfDay(now: Date): number {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Europe/Rome',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(now);
-  // Alcune versioni ICU a mezzanotte restituiscono "24": normalizza a 0.
-  const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? 0) % 24;
-  const minute = Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
-  return hour * 60 + minute;
-}
-
-function clockMinutes(value: string | null | undefined): number | null {
-  const match = /^(\d{1,2}):(\d{2})/.exec(String(value ?? '').trim());
-  if (!match) return null;
-  const hour = Number(match[1]);
-  const minute = Number(match[2]);
-  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
-  return hour * 60 + minute;
-}
-
-/** Vero se il medico è nel proprio turno (senza orari resta visibile). */
-export function isDoctorOnShift(
-  doctor: Pick<Doctor, 'shift_start' | 'shift_end'>,
-  now: Date = new Date(),
-): boolean {
-  const start = clockMinutes(doctor.shift_start);
-  const end = clockMinutes(doctor.shift_end);
-  if (start === null || end === null || start === end) return true;
-  const current = romeMinutesOfDay(now);
-  if (start < end) return current >= start && current < end;
-  return current >= start || current < end;
-}
 
 function normalizeStudy(value: number | string | null | undefined): string {
   return String(value ?? '')
@@ -52,62 +16,69 @@ function byAppointmentTime(a: StudioPatient, b: StudioPatient): number {
   return (a.appointment_time ?? '').localeCompare(b.appointment_time ?? '');
 }
 
+/** Studi selezionabili nella schermata medico (kiosk per studio). */
+export const MEDICO_STUDIES: Array<{ value: string; label: string }> = [
+  { value: '1', label: 'Studio 1' },
+  { value: '2', label: 'Studio 2' },
+  { value: '3', label: 'Studio 3' },
+  { value: '4', label: 'Studio 4' },
+  { value: '5', label: 'Studio 5' },
+  { value: '6', label: 'Studio 6' },
+  { value: 'Palestra', label: 'Palestra' },
+];
+
 export interface MedicoView {
   currentPatient: StudioPatient | null;
   nextPatient: StudioPatient | null;
-  /** Pazienti odierni ancora da chiamare (prenotati e in attesa). */
+  /** Pazienti odierni ancora da chiamare (in attesa e prenotati) del medico arrivato. */
   agendaPatients: StudioPatient[];
+  /** Nome del medico arrivato oggi nello studio (null se nessuno è arrivato). */
   activeDoctorName: string | null;
 }
 
 /**
- * Calcola la schermata del medico: paziente in visita, prossimo in attesa e
- * agenda odierna dei pazienti mancanti, limitata ai medici in turno nello
- * studio richiesto.
+ * Calcola la schermata del medico: in ogni studio può esserci un solo medico
+ * segnato "arrivato" oggi. Paziente in visita, prossimo in attesa e agenda
+ * odierna sono limitati ai pazienti di quel medico; se nessun medico è
+ * arrivato la schermata resta vuota.
  */
 export function buildMedicoView(
   patients: StudioPatient[],
   doctors: Doctor[],
   studyId: number | string,
-  now: Date = new Date(),
 ): MedicoView {
   const studyKey = normalizeStudy(studyId);
-  const doctorsInStudy = doctors.filter(
-    (d) => normalizeStudy(d.study) === studyKey,
-  );
-  const hasShiftInfo = doctorsInStudy.some(
-    (d) => d.shift_start || d.shift_end,
-  );
-  const onShiftDoctors = doctorsInStudy.filter((d) =>
-    isDoctorOnShift(d, now),
-  );
-  const visibleDoctors = hasShiftInfo ? onShiftDoctors : doctorsInStudy;
-  const visibleIds = new Set(visibleDoctors.map((d) => d.id));
+  const arrivedDoctor =
+    doctors.find(
+      (d) => d.arrived === true && normalizeStudy(d.study) === studyKey,
+    ) || null;
+
+  if (!arrivedDoctor) {
+    return {
+      currentPatient: null,
+      nextPatient: null,
+      agendaPatients: [],
+      activeDoctorName: null,
+    };
+  }
 
   const studyList = patients.filter(
-    (p) => p.assigned_doctor_id && visibleIds.has(p.assigned_doctor_id),
+    (p) => p.assigned_doctor_id === arrivedDoctor.id,
   );
-
   const currentPatient =
     studyList.find((p) => p.status === 'in_visita') || null;
   const waiting = studyList
     .filter((p) => p.status === 'in_attesa')
     .sort(byAppointmentTime);
   const agendaPatients = studyList
-    .filter(
-      (p) => p.status === 'in_attesa' || p.status === 'prenotato',
-    )
+    .filter((p) => p.status === 'in_attesa' || p.status === 'prenotato')
     .sort(byAppointmentTime);
 
   return {
     currentPatient,
     nextPatient: waiting.length ? waiting[0] : null,
     agendaPatients,
-    activeDoctorName: onShiftDoctors.length
-      ? onShiftDoctors.map((d) => d.name).join(', ')
-      : !hasShiftInfo && doctorsInStudy.length
-        ? doctorsInStudy.map((d) => d.name).join(', ')
-        : null,
+    activeDoctorName: arrivedDoctor.name,
   };
 }
 
@@ -122,11 +93,14 @@ export class MedicoPage implements OnInit, OnDestroy {
   currentPatient: StudioPatient | null = null;
   /** Prossimo paziente in attesa */
   nextPatient: StudioPatient | null = null;
-  /** Agenda odierna dei pazienti ancora da chiamare */
+  /** Agenda odierna dei pazienti ancora da chiamare del medico arrivato */
   agendaPatients: StudioPatient[] = [];
-  /** Medico/i in turno nello studio */
+  /** Medico arrivato oggi nello studio */
   activeDoctorName: string | null = null;
-  myStudyId!: number;
+  /** Chiamata in corso (disabilita il pulsante) */
+  calling = false;
+  myStudyId = '1';
+  readonly studies = MEDICO_STUDIES;
   private sub?: Subscription;
   userProfile$!: Observable<UserProfile | null>;
 
@@ -135,22 +109,22 @@ export class MedicoPage implements OnInit, OnDestroy {
     private patientService: PatientService,
     private doctorService: DoctorService,
     private alertCtrl: AlertController,
+    private toastCtrl: ToastController,
     private authService: AuthService,
   ) {}
 
   ngOnInit() {
     // Sottoscrivi (via async pipe) al profilo
     this.userProfile$ = this.authService.profile$;
-    //Recupera lo studio dalla route: /medico/:id
-    this.myStudyId = Number(this.route.snapshot.paramMap.get('id'));
 
-    const stored = this.normalizeStudy(localStorage.getItem('myStudyId'));
-    if (/^\d+$/.test(stored)) {
-      // già impostato (anche come "Studio 3"): normalizza e avvia
-      localStorage.setItem('myStudyId', stored);
-      this.initForStudy(Number(stored));
+    // Studio: route /medico/:id se presente, altrimenti memoria del kiosk
+    const fromRoute = normalizeStudy(this.route.snapshot.paramMap.get('id'));
+    const fromStorage = normalizeStudy(localStorage.getItem('myStudyId'));
+    const study = fromRoute || fromStorage;
+    if (study && this.studies.some((s) => s.value === study)) {
+      this.initForStudy(study);
     } else {
-      // primo avvio: chiedi allo user di selezionare
+      // primo avvio: chiedi all'utente di selezionare
       this.selectStudy();
     }
   }
@@ -159,13 +133,23 @@ export class MedicoPage implements OnInit, OnDestroy {
     this.sub?.unsubscribe();
   }
 
-  private initForStudy(study: number) {
+  /** Titolo leggibile dello studio corrente ("Studio 3" / "Palestra"). */
+  get studyTitle(): string {
+    if (!this.myStudyId) return 'Studio';
+    return /^\d+$/.test(this.myStudyId)
+      ? `Studio ${this.myStudyId}`
+      : this.myStudyId;
+  }
+
+  private initForStudy(study: string) {
     this.myStudyId = study;
+    localStorage.setItem('myStudyId', study);
+    this.sub?.unsubscribe();
 
     // Join alla stanza corretta (autenticata)
-    this.patientService.joinStudio(this.myStudyId);
+    this.patientService.joinStudio(study);
 
-    // Il backend invia l'agenda odierna del medico in turno nello studio.
+    // Il backend invia l'agenda odierna del medico arrivato nello studio.
     this.sub = combineLatest([
       this.patientService.studioPatients$,
       this.doctorService.doctors$,
@@ -182,18 +166,13 @@ export class MedicoPage implements OnInit, OnDestroy {
     return patient.id;
   }
 
-  private normalizeStudy(value: number | string | null | undefined): string {
-    return String(value ?? '')
-      .replace(/^Studio\s*/i, '')
-      .trim();
-  }
-
   async selectStudy() {
-    const inputs = Array.from({ length: 6 }, (_, i) => ({
-      name: `${i + 1}`,
+    const inputs = this.studies.map((s) => ({
+      name: s.value,
       type: 'radio' as const,
-      label: `Studio ${i + 1}`,
-      value: `${i + 1}`,
+      label: s.label,
+      value: s.value,
+      checked: s.value === this.myStudyId,
     }));
 
     const alert = await this.alertCtrl.create({
@@ -204,8 +183,9 @@ export class MedicoPage implements OnInit, OnDestroy {
         {
           text: 'OK',
           handler: (val: string) => {
-            localStorage.setItem('myStudyId', val);
-            this.initForStudy(+val);
+            if (!val) return false;
+            this.initForStudy(val);
+            return true;
           },
         },
       ],
@@ -215,61 +195,55 @@ export class MedicoPage implements OnInit, OnDestroy {
 
   // ✅ versione a prova di race-condition
   async callNext() {
-    if (!this.nextPatient) return;
+    if (!this.nextPatient || this.calling) return;
 
     // 1️⃣ Congela il paziente da chiamare prima di qualunque side-effect
     const patientToCall = this.nextPatient;
+    this.calling = true;
 
     try {
       // 2️⃣ Cambia lo stato del paziente (attesa ➜ in_visita)
       await firstValueFrom(this.patientService.callPatient(patientToCall.id));
 
-      // 3️⃣ Usa assigned_doctor_id direttamente dal paziente
+      // 3️⃣ Aggiorna last_patient con il nome "congelato" (non blocca la chiamata)
       if (patientToCall.assigned_doctor_id) {
-        // 4️⃣ Aggiorna last_patient con il nome "congelato"
-        await firstValueFrom(
-          this.doctorService.updateLastPatient(
-            patientToCall.assigned_doctor_id,
-            patientToCall.full_name,
-          ),
-        );
+        try {
+          await firstValueFrom(
+            this.doctorService.updateLastPatient(
+              patientToCall.assigned_doctor_id,
+              patientToCall.full_name,
+            ),
+          );
+        } catch (err) {
+          console.warn('Aggiornamento ultimo paziente non riuscito:', err);
+        }
       }
-      /* 5️⃣ Il subscribe alla lista pazienti continuerà ad aggiornare
-          currentPatient, nextPatient e agendaPatients senza race-condition */
-    } catch (err) {
+      /* 4️⃣ Il subscribe alla lista pazienti aggiornerà currentPatient,
+          nextPatient e agendaPatients senza race-condition */
+    } catch (err: any) {
       console.error('Errore in callNext:', err);
+      const message =
+        err?.error?.error || err?.message || 'Chiamata non riuscita';
+      await this.presentToast(message, 'danger');
+    } finally {
+      this.calling = false;
     }
+  }
+
+  private async presentToast(
+    message: string,
+    color: 'danger' | 'success' = 'danger',
+  ) {
+    const toast = await this.toastCtrl.create({
+      message,
+      color,
+      duration: 3000,
+      position: 'top',
+    });
+    await toast.present();
   }
 
   logout() {
     this.authService.logout();
   }
-
-  /** Chiama il prossimo paziente in attesa
-  callNext() {
-    if (!this.nextPatient) return;
-
-    // Chiama il paziente
-    this.patientService
-      .callPatient(this.nextPatient.id)
-      .pipe(take(1))
-      .subscribe({
-        next: async () => {
-          // Aggiorno il doctor cercandolo per studio
-          const doctors = await firstValueFrom(this.doctorService.doctors$);
-          const doc = doctors.find((d) => d.study === this.myStudyId);
-          if (doc) {
-            // 3️⃣ Aggiorna last_patient
-            await firstValueFrom(
-              this.doctorService.updateLastPatient(
-                doc.id,
-                this.currentPatient!.full_name
-              )
-            );
-          }
-          // verrà aggiornato via socket e il subscribe sopra ricalcolerà current/next
-        },
-        error: (err) => console.error('Errore in callPatient:', err),
-      });
-  } */
 }

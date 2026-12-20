@@ -32,16 +32,14 @@ const doctorA: Doctor = {
   id: 'doc-a',
   name: 'Dott. Primo',
   study: 'Studio 4',
-  shift_start: '14:00',
-  shift_end: '16:00',
+  arrived: true,
 };
 
 const doctorB: Doctor = {
   id: 'doc-b',
   name: 'Dott. Secondo',
   study: 'Studio 4',
-  shift_start: '16:00',
-  shift_end: '20:00',
+  arrived: false,
 };
 
 describe('MedicoPage', () => {
@@ -92,15 +90,21 @@ describe('buildMedicoView', () => {
     patient('altro-studio', 'doc-altro', 'in_attesa', '14:00'),
   ];
 
-  it('alle 15:00 mostra solo il primo medico di Studio 4', () => {
-    // 13:00 UTC = 15:00 Europe/Rome (luglio)
-    const now = new Date('2026-07-01T13:00:00Z');
+  it('senza medico arrivato nello studio la vista è vuota', () => {
     const view = buildMedicoView(
       patients,
-      [doctorA, doctorB],
+      [{ ...doctorA, arrived: false }, doctorB],
       4,
-      now,
     );
+
+    expect(view.activeDoctorName).toBeNull();
+    expect(view.currentPatient).toBeNull();
+    expect(view.nextPatient).toBeNull();
+    expect(view.agendaPatients).toEqual([]);
+  });
+
+  it('mostra solo i pazienti del medico arrivato nello studio', () => {
+    const view = buildMedicoView(patients, [doctorA, doctorB], 4);
 
     expect(view.activeDoctorName).toBe('Dott. Primo');
     expect(view.currentPatient?.id).toBe('a-visita');
@@ -111,14 +115,11 @@ describe('buildMedicoView', () => {
     ]);
   });
 
-  it('alle 16:00 passa al secondo medico dello stesso studio', () => {
-    // 14:00 UTC = 16:00 Europe/Rome (luglio)
-    const now = new Date('2026-07-01T14:00:00Z');
+  it('quando arriva l’altro medico dello stesso studio cambia agenda', () => {
     const view = buildMedicoView(
       patients,
-      [doctorA, doctorB],
+      [{ ...doctorA, arrived: false }, { ...doctorB, arrived: true }],
       4,
-      now,
     );
 
     expect(view.activeDoctorName).toBe('Dott. Secondo');
@@ -131,35 +132,27 @@ describe('buildMedicoView', () => {
   });
 
   it('aggiorna agenda e paziente in visita quando il medico chiama', () => {
-    const now = new Date('2026-07-01T13:00:00Z');
     const queue = [
       patient('a-attesa', 'doc-a', 'in_attesa', '14:30'),
       patient('a-prenotato', 'doc-a', 'prenotato', '15:45'),
     ];
-    const before = buildMedicoView(queue, [doctorA], 4, now);
+    const before = buildMedicoView(queue, [doctorA], 4);
     expect(before.currentPatient).toBeNull();
     expect(before.nextPatient?.id).toBe('a-attesa');
 
     const called = queue.map((p) =>
       p.id === 'a-attesa' ? { ...p, status: 'in_visita' as const } : p,
     );
-    const after = buildMedicoView(called, [doctorA], 4, now);
+    const after = buildMedicoView(called, [doctorA], 4);
 
     expect(after.currentPatient?.id).toBe('a-attesa');
     expect(after.nextPatient).toBeNull();
     expect(after.agendaPatients.map((p) => p.id)).toEqual(['a-prenotato']);
   });
 
-  it('senza orari di turno mostra i medici dello studio', () => {
-    const now = new Date('2026-07-01T13:00:00Z');
-    const noShiftA: Doctor = { ...doctorA, shift_start: null, shift_end: null };
-    const noShiftB: Doctor = { ...doctorB, shift_start: null, shift_end: null };
-    const view = buildMedicoView(
-      [patient('a', 'doc-a', 'in_attesa', '14:30'), patient('b', 'doc-b', 'prenotato', '17:00')],
-      [noShiftA, noShiftB],
-      4,
-      now,
-    );
-    expect(view.agendaPatients.map((p) => p.id)).toEqual(['a', 'b']);
+  it('non mostra i pazienti di un altro studio', () => {
+    const view = buildMedicoView(patients, [doctorA], 2);
+    expect(view.activeDoctorName).toBeNull();
+    expect(view.agendaPatients).toEqual([]);
   });
 });

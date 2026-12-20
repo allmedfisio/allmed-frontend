@@ -1,19 +1,55 @@
-.data-row {
-  text-align: center;
-}
-
-.data-col {
-  align-content: center;
-}
-
 .medico-content {
   --background: #f5f7fa;
   padding: 16px;
 }
 
+/* Due colonne: a sinistra paziente in visita / prossimo in attesa,
+   a destra l'agenda odierna. Sotto i 1000px l'agenda va sotto le card. */
+.medico-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(12px, 1.5vw, 24px);
+  align-items: start;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.medico-main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.medico-main ion-card,
+.medico-agenda ion-card {
+  margin: 0;
+}
+
+.medico-agenda {
+  min-width: 0;
+}
+
+@media (min-width: 1001px) {
+  .medico-agenda .agenda-card {
+    position: sticky;
+    top: 0;
+  }
+}
+
+@media (max-width: 1000px) {
+  .medico-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .card-soft {
   border-radius: 12px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.card-header {
+  padding-bottom: 0;
 }
 
 .section-title {
@@ -31,6 +67,26 @@
   font-size: 1.2rem;
   font-weight: 400;
   color: var(--ion-color-secondary);
+}
+
+.call-button {
+  margin-top: 16px;
+}
+
+.empty-studio {
+  text-align: center;
+  padding: 28px 12px;
+}
+
+.empty-icon {
+  font-size: 44px;
+  color: var(--ion-color-medium);
+  margin-bottom: 8px;
+}
+
+.empty-text {
+  color: var(--ion-color-medium);
+  margin: 8px 0 18px;
 }
 
 .agenda-header {
@@ -95,4 +151,10 @@
 
 .agenda-badge {
   flex-shrink: 0;
+}
+
+.agenda-footer {
+  display: flex;
+  justify-content: center;
+  margin-top: 8px;
 }

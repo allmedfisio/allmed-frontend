@@ -343,6 +343,17 @@ export class SegreteriaPage implements OnInit {
     }
 
     try {
+      // Si può chiamare solo se il medico è segnato arrivato in studio
+      const doctors = await firstValueFrom(this.doctorService.doctors$);
+      const doc = doctors.find((d) => d.id === doctorId);
+      if (doc && !doc.arrived) {
+        this.presentToast(
+          `Il medico ${doc.name} non è ancora arrivato in studio`,
+          'warning',
+        );
+        return;
+      }
+
       // Chiama il paziente
       await firstValueFrom(
         this.patientService.callPatient(patient.id).pipe(take(1)),
@@ -354,9 +365,6 @@ export class SegreteriaPage implements OnInit {
           .pipe(take(1)),
       );
 
-      // Recupera il nome del medico per il messaggio
-      const doctors = await firstValueFrom(this.doctorService.doctors$);
-      const doc = doctors.find((d) => d.id === doctorId);
       const doctorName = doc?.name || 'medico';
 
       this.presentToast(
@@ -364,7 +372,10 @@ export class SegreteriaPage implements OnInit {
         'success',
       );
     } catch (err: any) {
-      this.presentToast(`Errore: ${err.message}`, 'danger');
+      this.presentToast(
+        `Errore: ${err?.error?.error || err?.message}`,
+        'danger',
+      );
     }
   }
 
@@ -457,18 +468,18 @@ export class SegreteriaPage implements OnInit {
 
   async removeDoctor(id: string) {
     const patients = await firstValueFrom(this.patientService.patients$);
-    const assigned = patients.filter(
-      (p) =>
-        p.assigned_doctor_id === id &&
-        (p.status === 'in_attesa' || p.status === 'in_visita'),
+    // L'avviso compare solo se il medico ha pazienti in attesa, a prescindere
+    // dal paziente in visita (che alla rimozione passa tra i completati).
+    const waiting = patients.filter(
+      (p) => p.assigned_doctor_id === id && p.status === 'in_attesa',
     );
-    if (assigned.length === 0) {
+    if (waiting.length === 0) {
       this.confirmRemoveDoctor(id);
       return;
     }
     const alert = await this.alertCtrl.create({
       header: 'Rimuovere il medico?',
-      message: `Il medico ha ${assigned.length} pazienti in attesa o in visita. Verrà nascosto solo per oggi; i pazienti restano visibili e potranno essere riassegnati.`,
+      message: `Il medico ha ${waiting.length} ${waiting.length === 1 ? 'paziente' : 'pazienti'} in attesa. Verrà nascosto solo per oggi; i pazienti in attesa restano visibili e potranno essere riassegnati, mentre l'eventuale paziente in visita passerà tra i completati.`,
       buttons: [
         { text: 'Annulla', role: 'cancel' },
         {
@@ -495,8 +506,11 @@ export class SegreteriaPage implements OnInit {
           `${doc.name} è arrivato in studio`,
           'success',
         ),
-      error: () =>
-        this.presentToast('Impossibile segnare il medico arrivato', 'danger'),
+      error: (err: any) =>
+        this.presentToast(
+          err?.error?.error || 'Impossibile segnare il medico arrivato',
+          'danger',
+        ),
     });
   }
 
