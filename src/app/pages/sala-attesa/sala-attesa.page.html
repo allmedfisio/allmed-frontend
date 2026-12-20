@@ -23,11 +23,12 @@
   </ion-toolbar>
 </ion-header>
 
-<ion-content class="sala-attesa-content">
+<ion-content class="sala-attesa-content" #content>
   <ng-container *ngIf="view$ | async as view">
     <div
       class="sala-grid"
       #grid
+      [class.wide]="view.wide"
       [style.--cols]="view.columns"
       [style.--rows]="view.rowCount"
     >

@@ -55,15 +55,20 @@ describe('SalaAttesaPage', () => {
     const landscape = { width: 1920, height: 1080 };
     const portrait = { width: 1080, height: 1920 };
     expect(layoutColumns(0, landscape.width, landscape.height)).toBe(1);
-    expect(layoutColumns(3, landscape.width, landscape.height)).toBe(3);
+    // fino a 3 medici: schede orizzontali, una colonna
+    expect(layoutColumns(2, landscape.width, landscape.height)).toBe(1);
+    expect(layoutColumns(3, landscape.width, landscape.height)).toBe(1);
     expect(layoutColumns(3, portrait.width, portrait.height)).toBe(1);
+    // da 4 in su: griglia
     expect(layoutColumns(4, landscape.width, landscape.height)).toBe(2);
     expect(layoutColumns(4, portrait.width, portrait.height)).toBe(2);
     expect(layoutColumns(6, landscape.width, landscape.height)).toBe(3);
     expect(layoutColumns(6, portrait.width, portrait.height)).toBe(2);
     expect(layoutColumns(7, landscape.width, landscape.height)).toBe(4);
+    expect(layoutColumns(9, landscape.width, landscape.height)).toBe(3);
     expect(layoutColumns(10, landscape.width, landscape.height)).toBe(4);
     expect(layoutColumns(10, portrait.width, portrait.height)).toBe(3);
+    expect(layoutColumns(12, portrait.width, portrait.height)).toBe(3);
   });
 
   it('mostra nome, Studio e numero nella scheda', () => {
@@ -94,6 +99,41 @@ describe('SalaAttesaPage', () => {
     expect(el.querySelector('.study-label')?.textContent).toBe('Studio');
     expect(el.querySelector('.study-num')?.textContent?.trim()).toBe('2');
     expect(el.querySelector('.num-val')?.textContent?.trim()).toBe('1352');
+    // un solo medico: una colonna, altezza da due righe (scheda come con 2 medici)
+    const grid = el.querySelector('.sala-grid') as HTMLElement;
+    expect(grid.style.getPropertyValue('--cols')).toBe('1');
+    expect(grid.style.getPropertyValue('--rows')).toBe('2');
+  });
+
+  it('con 1 o 2 medici le schede sono orizzontali; da 4 in su in griglia', () => {
+    const make = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        id: 'doc-' + i,
+        name: 'Dott. Medico ' + i,
+        study: 'Studio ' + (i + 1),
+        arrived: true,
+      }));
+    doctors$.next(make(2));
+    fixture.detectChanges();
+    let grid = fixture.nativeElement.querySelector('.sala-grid') as HTMLElement;
+    expect(grid.style.getPropertyValue('--cols')).toBe('1');
+    expect(grid.style.getPropertyValue('--rows')).toBe('2');
+    expect(grid.classList.contains('wide')).toBeTrue();
+
+    doctors$.next(make(3));
+    fixture.detectChanges();
+    grid = fixture.nativeElement.querySelector('.sala-grid') as HTMLElement;
+    expect(grid.style.getPropertyValue('--cols')).toBe('1');
+    expect(grid.style.getPropertyValue('--rows')).toBe('3');
+    expect(grid.classList.contains('wide')).toBeTrue();
+
+    doctors$.next(make(4));
+    fixture.detectChanges();
+    grid = fixture.nativeElement.querySelector('.sala-grid') as HTMLElement;
+    expect(Number(grid.style.getPropertyValue('--cols'))).toBeGreaterThanOrEqual(
+      2,
+    );
+    expect(grid.classList.contains('wide')).toBeFalse();
   });
 
   it("mostra in sala d'attesa solo i medici segnati arrivati", async () => {

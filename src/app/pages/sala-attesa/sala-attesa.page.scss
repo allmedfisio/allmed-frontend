@@ -13,8 +13,8 @@
    (--cols / --rows) e la riga incompleta resta centrata, così l'ultima
    scheda non esce mai dallo schermo. */
 .sala-grid {
-  --gap: clamp(6px, 1.05vw, 14px);
-  --pad: clamp(8px, 1.5vw, 22px);
+  --gap: 10px;
+  --pad: 14px;
   --ink: #0b365a;
   --ink-2: #1d5a84;
   --label: #1f618e;
@@ -49,11 +49,15 @@
   box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-  width: calc(
-    (100% - (var(--cols, 1) - 1) * var(--gap)) / var(--cols, 1) - 0.1px
+  /* Larghezza/altezza in px sono calcolate dal componente sull'area visibile;
+     il calc percentuale resta solo come ripiego se il JS non è ancora passato. */
+  width: var(
+    --cw,
+    calc((100% - (var(--cols, 1) - 1) * var(--gap)) / var(--cols, 1) - 0.1px)
   );
-  height: calc(
-    (100% - (var(--rows, 1) - 1) * var(--gap)) / var(--rows, 1) - 0.1px
+  height: var(
+    --ch,
+    calc((100% - (var(--rows, 1) - 1) * var(--gap)) / var(--rows, 1) - 0.1px)
   );
   min-width: 0;
   min-height: 0;
@@ -65,6 +69,46 @@
   box-shadow:
     0 2px 10px rgba(10, 61, 102, 0.05),
     0 1px 2px rgba(10, 61, 102, 0.035);
+}
+
+/* ===== Fino a 3 medici: schede orizzontali a tutta larghezza ===== */
+.sala-grid.wide .doctor-card {
+  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+}
+
+.sala-grid.wide .doc {
+  gap: calc(min(3.1cqh, 1.5cqw, 1.1rem) * var(--fit, 1));
+  padding: clamp(10px, 9cqh, 46px) clamp(14px, 3.4cqw, 56px)
+    clamp(10px, 9cqh, 46px) clamp(16px, 4.6cqw, 68px);
+}
+
+.sala-grid.wide .name {
+  font-size: calc(min(12cqh, 5.2cqw, 4rem) * var(--fit, 1));
+}
+
+.sala-grid.wide .study {
+  font-size: calc(min(8.4cqh, 3.4cqw, 2.3rem) * var(--fit, 1));
+}
+
+.sala-grid.wide .num-label {
+  font-size: calc(clamp(6px, 4.6cqh, 1rem) * var(--nfit, 1));
+}
+
+.sala-grid.wide .num-val {
+  --disc: min(56cqh, 15cqw, 15rem);
+  font-size: calc(var(--disc) * 0.44 * var(--nfit, 1));
+}
+
+.sala-grid.wide .num-val.digits-3 {
+  font-size: calc(var(--disc) * 0.35 * var(--nfit, 1));
+}
+
+.sala-grid.wide .num-val.digits-4 {
+  font-size: calc(var(--disc) * 0.28 * var(--nfit, 1));
+}
+
+.sala-grid.wide .num-val.digits-long {
+  font-size: calc(var(--disc) * 0.21 * var(--nfit, 1));
 }
 
 /* Colonna sinistra: nome del medico e studio */

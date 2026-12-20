@@ -30,6 +30,13 @@ interface Row {
   numberDigits: number;
 }
 
+interface SalaView {
+  rows: Row[];
+  columns: number;
+  rowCount: number;
+  wide: boolean;
+}
+
 /** "Studio 2" -> { label: "Studio", number: "2" }; "Palestra" -> { label: "Palestra", number: null }. */
 function parseStudy(value: number | string): {
   label: string;
@@ -44,8 +51,10 @@ function parseStudy(value: number | string): {
 
 /**
  * Colonne della griglia sala d'attesa in base al numero di medici e
- * all'orientamento dello schermo. La griglia riempie l'area visibile e
- * l'eventuale ultima riga incompleta viene centrata: nessuna scheda esce
+ * all'orientamento dello schermo.
+ * - fino a 3 medici: una colonna (schede orizzontali a tutta larghezza);
+ * - da 4 in su: griglia compatta come prima.
+ * L'eventuale ultima riga incompleta viene centrata: nessuna scheda esce
  * dallo schermo e i nomi non vengono troncati.
  */
 export function layoutColumns(
@@ -53,11 +62,9 @@ export function layoutColumns(
   width: number,
   height: number,
 ): number {
-  if (count <= 1) return 1;
+  if (count <= 3) return 1;
   const landscape = width >= height * 1.15;
   if (landscape) {
-    if (count === 2) return 2;
-    if (count === 3) return 3;
     if (count === 4) return 2;
     if (count <= 6) return 3;
     if (count <= 8) return 4;
@@ -66,7 +73,6 @@ export function layoutColumns(
     const aspect = width / Math.max(height, 1);
     return Math.max(4, Math.ceil(Math.sqrt(count * aspect)));
   }
-  if (count <= 3) return 1;
   if (count <= 8) return 2;
   if (count <= 12) return 3;
   const aspect = width / Math.max(height, 1);
@@ -85,7 +91,12 @@ export class SalaAttesaPage
 {
   unlocked = false;
   @ViewChild('grid') private gridRef?: ElementRef<HTMLElement>;
+  /** ion-content: la sua altezza è l'area davvero visibile sotto l'header. */
+  @ViewChild('content') private contentRef?: ElementRef<HTMLElement>;
+  private currentView?: SalaView;
   private pendingFit = false;
+  private resizeObserver?: ResizeObserver;
+  private layoutFrame = 0;
   rows$ = combineLatest([
     this.doctorService.doctors$,
     this.patientService.salaPatients$,
@@ -144,16 +155,28 @@ export class SalaAttesaPage
       map(() => ({ width: window.innerWidth, height: window.innerHeight })),
     ),
   ]).pipe(
-    map(([rows, viewport]) => {
+    map(([rows, viewport]): SalaView => {
       const columns = layoutColumns(rows.length, viewport.width, viewport.height);
       return {
         rows,
         columns,
-        rowCount: rows.length === 0 ? 1 : Math.ceil(rows.length / columns),
+        // Con un solo medico la scheda ha le stesse dimensioni di quando i
+        // medici sono due (piena larghezza, metà altezza), centrata.
+        rowCount:
+          rows.length === 0
+            ? 1
+            : rows.length === 1
+              ? 2
+              : Math.ceil(rows.length / columns),
+        // fino a 3 medici: schede orizzontali con tipografia dedicata
+        wide: rows.length > 0 && rows.length <= 3,
       };
     }),
-    // ogni nuovo layout richiede un controllo di adattamento dei testi
-    tap(() => (this.pendingFit = true)),
+    // ogni nuovo layout richiede il ricalcolo delle misure e dei testi
+    tap((view) => {
+      this.currentView = view;
+      this.pendingFit = true;
+    }),
     shareReplay(1),
   );
 
@@ -241,23 +264,86 @@ export class SalaAttesaPage
 
   ngOnDestroy() {
     this.sub.unsubscribe();
+    this.resizeObserver?.disconnect();
+    if (this.layoutFrame) cancelAnimationFrame(this.layoutFrame);
   }
 
   ngAfterViewInit(): void {
     // ricalcola dopo il caricamento dei font (Poppins cambia le metriche)
     const fonts = document.fonts;
     if (fonts?.ready) {
-      fonts.ready.then(() => {
-        this.pendingFit = true;
-        this.fitAll();
-      });
+      fonts.ready.then(() => this.scheduleLayout());
+    }
+    // ogni volta che l'area visibile cambia (finestra, zoom, rotazione)
+    const host = this.contentRef?.nativeElement;
+    if (host && typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => this.scheduleLayout());
+      this.resizeObserver.observe(host);
     }
   }
 
   ngAfterViewChecked(): void {
     if (!this.pendingFit) return;
     this.pendingFit = false;
+    this.layoutGrid();
     this.fitAll();
+  }
+
+  /** Ricalcolo differito (un solo frame) di misure e adattamento testi. */
+  private scheduleLayout(): void {
+    if (this.layoutFrame) cancelAnimationFrame(this.layoutFrame);
+    this.layoutFrame = requestAnimationFrame(() => {
+      this.layoutFrame = 0;
+      this.layoutGrid();
+      this.fitAll();
+    });
+  }
+
+  /**
+   * Misura l'area realmente visibile (ion-content sotto l'header) e assegna
+   * in pixel larghezza/altezza delle schede, padding e spaziatura: così
+   * nessuna percentuale a catena può spingere le schede fuori schermo.
+   * Fino a 3 medici: una colonna (schede orizzontali). Con 1 solo medico:
+   * metà altezza, come quando sono in due.
+   */
+  private layoutGrid(): void {
+    const grid = this.gridRef?.nativeElement;
+    const host = this.contentRef?.nativeElement;
+    const view = this.currentView;
+    if (!grid || !host || !view) return;
+
+    const rect = host.getBoundingClientRect();
+    const sw = rect.width;
+    const sh = rect.height;
+    if (sw < 40 || sh < 40) return; // contenuto non ancora visibile
+
+    grid.style.width = sw + 'px';
+    grid.style.height = sh + 'px';
+
+    const clamp = (v: number, min: number, max: number) =>
+      Math.max(min, Math.min(max, v));
+    const pad = Math.round(clamp(Math.min(sw * 0.015, sh * 0.036), 6, 22));
+    const gap = Math.round(clamp(Math.min(sw * 0.0105, sh * 0.022), 5, 14));
+    grid.style.setProperty('--pad', pad + 'px');
+    grid.style.setProperty('--gap', gap + 'px');
+
+    const n = view.rows.length;
+    if (n === 0) return;
+
+    const cols = view.columns;
+    const sizeRows = view.rowCount;
+    const availW = sw - 2 * pad;
+    const availH = sh - 2 * pad;
+    const cw = Math.max(
+      1,
+      Math.floor(((availW - (cols - 1) * gap) / cols - 0.5) * 100) / 100,
+    );
+    const ch = Math.max(
+      1,
+      Math.floor(((availH - (sizeRows - 1) * gap) / sizeRows - 0.5) * 100) / 100,
+    );
+    grid.style.setProperty('--cw', cw + 'px');
+    grid.style.setProperty('--ch', ch + 'px');
   }
 
   /**
